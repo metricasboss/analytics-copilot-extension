@@ -131,11 +131,22 @@ async function refreshStatus() {
 }
 
 // Initial check + periodic refresh via alarms (service worker safe)
-chrome.runtime.onInstalled.addListener(refreshStatus);
-chrome.runtime.onStartup.addListener(refreshStatus);
+chrome.runtime.onInstalled.addListener(() => {
+  console.log("[copilot] onInstalled fired");
+  refreshStatus();
+});
+chrome.runtime.onStartup.addListener(() => {
+  console.log("[copilot] onStartup fired");
+  refreshStatus();
+});
 chrome.alarms.create("copilot-status-check", {
-  periodInMinutes: STATUS_CHECK_INTERVAL_MS / 60_000,
+  periodInMinutes: 1, // Chrome MV3 minimum
 });
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "copilot-status-check") refreshStatus();
 });
+
+// Run check immediately on every service worker boot.
+// Service workers can be killed and restarted; this ensures the badge is
+// fresh whenever the worker comes back to life.
+refreshStatus();
