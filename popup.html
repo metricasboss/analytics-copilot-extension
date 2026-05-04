@@ -3,20 +3,142 @@
 <head>
   <meta charset="utf-8">
   <style>
-    body { font-family: -apple-system, sans-serif; width: 240px; padding: 12px; margin: 0; }
-    h1 { font-size: 13px; margin: 0 0 8px; color: #1a1a1a; }
-    .status { font-size: 12px; padding: 8px; border-radius: 4px; }
-    .ok { background: #e8f5e9; color: #2e7d32; }
-    .err { background: #fdecea; color: #c62828; }
-    .hint { font-size: 11px; color: #666; margin-top: 8px; line-height: 1.4; }
+    :root {
+      --brand: oklch(0.62 0.14 33);
+      --background: #ffffff;
+      --foreground: #37352f;
+      --muted-foreground: #9b9a97;
+      --muted: #f7f7f5;
+      --border: #e9e9e7;
+      --positive: #2b6e3f;
+      --positive-bg: #edf7f0;
+      --negative: #c4554d;
+      --negative-bg: #fdf2f2;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      width: 280px;
+      padding: 0;
+      margin: 0;
+      background: var(--background);
+      color: var(--foreground);
+      font-size: 13px;
+      line-height: 1.5;
+      letter-spacing: -0.005em;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      background: var(--brand);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 600;
+      font-size: 11px;
+      letter-spacing: -0.02em;
+    }
+
+    .title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--foreground);
+    }
+
+    .body {
+      padding: 14px 16px 16px;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .status.checking {
+      background: var(--muted);
+      color: var(--muted-foreground);
+    }
+
+    .status.ok {
+      background: var(--positive-bg);
+      color: var(--positive);
+    }
+
+    .status.err {
+      background: var(--negative-bg);
+      color: var(--negative);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .ok .dot { background: var(--positive); }
+    .err .dot { background: var(--negative); }
+    .checking .dot { background: var(--muted-foreground); animation: pulse 1.4s ease-in-out infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 1; }
+    }
+
+    .hint {
+      margin-top: 12px;
+      font-size: 11px;
+      color: var(--muted-foreground);
+      line-height: 1.55;
+    }
+
+    .footer {
+      padding: 8px 16px;
+      border-top: 1px solid var(--border);
+      font-size: 10px;
+      color: var(--muted-foreground);
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      font-weight: 500;
+    }
   </style>
 </head>
 <body>
-  <h1>Analytics Copilot</h1>
-  <div id="status" class="status">Checking…</div>
-  <div class="hint">
-    Click the extension icon on any page to send it to your Analytics Copilot session.
+  <div class="header">
+    <div class="logo">AC</div>
+    <div class="title">Analytics Copilot</div>
   </div>
+  <div class="body">
+    <div id="status" class="status checking">
+      <span class="dot"></span>
+      <span id="status-text">Verificando…</span>
+    </div>
+    <div class="hint">
+      Clique no ícone em qualquer página para enviá-la para a sessão ativa do Copilot.
+    </div>
+  </div>
+  <div class="footer">localhost:9876</div>
   <script src="popup.js"></script>
 </body>
 </html>

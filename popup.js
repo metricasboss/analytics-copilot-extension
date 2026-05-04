@@ -1,5 +1,11 @@
 // popup.js
 const statusEl = document.getElementById("status");
+const statusTextEl = document.getElementById("status-text");
+
+function setStatus(state, text) {
+  statusEl.className = `status ${state}`;
+  statusTextEl.textContent = text;
+}
 
 async function checkConnection() {
   try {
@@ -7,15 +13,12 @@ async function checkConnection() {
       method: "OPTIONS",
     });
     if (res.ok || res.status === 405) {
-      statusEl.className = "status ok";
-      statusEl.textContent = "✓ Copilot conectado";
+      setStatus("ok", "Conectado");
     } else {
-      statusEl.className = "status err";
-      statusEl.textContent = `✗ Resposta inesperada (${res.status})`;
+      setStatus("err", `Resposta inesperada (${res.status})`);
     }
   } catch (e) {
-    statusEl.className = "status err";
-    statusEl.textContent = "✗ Copilot não está rodando";
+    setStatus("err", "Copilot não está rodando");
   }
 }
 
