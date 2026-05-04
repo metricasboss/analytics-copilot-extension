@@ -3,14 +3,13 @@
   "name": "Analytics Copilot",
   "version": "0.1.0",
   "description": "Captures pages from your authenticated Chrome session and sends them to Analytics Copilot.",
-  "permissions": ["activeTab", "scripting", "tabs"],
+  "permissions": ["activeTab", "scripting", "tabs", "alarms"],
   "host_permissions": ["http://localhost:9876/*"],
   "background": {
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "Send page to Analytics Copilot",
-    "default_popup": "popup.html",
+    "default_title": "Enviar página para o Analytics Copilot",
     "default_icon": {
       "16": "icons/icon-16.png",
       "48": "icons/icon-48.png",

@@ -1,9 +1,18 @@
 // background.js — Analytics Copilot extension service worker
 const SERVER_URL = "http://localhost:9876/capture";
+const STATUS_CHECK_INTERVAL_MS = 30_000;
+
+// ── Capture flow ──────────────────────────────────────────────────────
 
 chrome.action.onClicked.addListener(async (tab) => {
   if (!tab.id) return;
-  await captureAndSend(tab, false);
+  await flashBadge("…", "#9b9a97");
+  const ok = await captureAndSend(tab, false);
+  if (ok) {
+    await flashBadge("✓", "#2b6e3f", 1500);
+  } else {
+    await setBadgeOffline();
+  }
 });
 
 async function captureAndSend(tab, isVariantResult) {
@@ -14,7 +23,7 @@ async function captureAndSend(tab, isVariantResult) {
     });
   } catch (e) {
     console.error("[copilot] captureVisibleTab failed:", e);
-    return;
+    return false;
   }
 
   let html = "";
@@ -44,12 +53,13 @@ async function captureAndSend(tab, isVariantResult) {
     response = await res.json();
   } catch (e) {
     console.error("[copilot] POST /capture failed:", e);
-    return;
+    return false;
   }
 
   if (response && response.pending_script && !isVariantResult) {
     await applyPendingScript(tab, response.pending_script);
   }
+  return true;
 }
 
 async function applyPendingScript(tab, scriptCode) {
@@ -73,3 +83,59 @@ async function applyPendingScript(tab, scriptCode) {
   await new Promise((r) => setTimeout(r, 800));
   await captureAndSend(tab, true);
 }
+
+// ── Status indicator (badge) ──────────────────────────────────────────
+
+async function checkConnection() {
+  try {
+    const res = await fetch(SERVER_URL, { method: "OPTIONS" });
+    return res.ok || res.status === 405;
+  } catch {
+    return false;
+  }
+}
+
+async function setBadgeConnected() {
+  await chrome.action.setBadgeText({ text: "" });
+  await chrome.action.setTitle({
+    title: "Enviar página para o Analytics Copilot",
+  });
+}
+
+async function setBadgeOffline() {
+  await chrome.action.setBadgeText({ text: "!" });
+  await chrome.action.setBadgeBackgroundColor({ color: "#c4554d" });
+  await chrome.action.setBadgeTextColor({ color: "#ffffff" });
+  await chrome.action.setTitle({
+    title: "Copilot não está rodando — abra o app primeiro",
+  });
+}
+
+async function flashBadge(text, color, durationMs) {
+  await chrome.action.setBadgeText({ text });
+  await chrome.action.setBadgeBackgroundColor({ color });
+  await chrome.action.setBadgeTextColor({ color: "#ffffff" });
+  if (durationMs) {
+    setTimeout(async () => {
+      const ok = await checkConnection();
+      if (ok) await setBadgeConnected();
+      else await setBadgeOffline();
+    }, durationMs);
+  }
+}
+
+async function refreshStatus() {
+  const ok = await checkConnection();
+  if (ok) await setBadgeConnected();
+  else await setBadgeOffline();
+}
+
+// Initial check + periodic refresh via alarms (service worker safe)
+chrome.runtime.onInstalled.addListener(refreshStatus);
+chrome.runtime.onStartup.addListener(refreshStatus);
+chrome.alarms.create("copilot-status-check", {
+  periodInMinutes: STATUS_CHECK_INTERVAL_MS / 60_000,
+});
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "copilot-status-check") refreshStatus();
+});
