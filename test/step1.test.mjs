@@ -167,3 +167,21 @@ test("endereço: a exceção não abre brecha para e-mail, CPF, pedido ou área 
   }
   assert.equal(scrubAsset("https://c.com/avatar/ana@example.com.png"), "https://c.com/avatar/[removido]");
 });
+
+test("stack: arquivo do próprio site com nome de plataforma não é detecção", async () => {
+  const { resolveStack } = await import("../extension/lib/stack.js");
+  const raw = (addresses, extra = {}) => ({ url: "https://www.loja.test/", addresses, globals: [], cookies: [], ids: [], generator: "", ...extra });
+  const names = (r) => resolveStack(r).found.map((f) => f.name);
+  // o caminho carrega o nome do domínio, mas o servidor é o da própria loja
+  assert.deepEqual(names(raw([
+    "https://www.loja.test/img/nuvemshop.com.png", "https://www.loja.test/logos/posthog.com.svg", "https://www.loja.test/x/googletagmanager.com/gtm.js",
+    "https://www.loja.test/a/vtexassets.com/b.js", "https://www.loja.test/hotjar.com/static.hotjar.com.js",
+  ])), []);
+  // o servidor certo continua sendo detectado
+  assert.deepEqual(names(raw([
+    "https://dcdn.mitiendanube.com/a.js", "https://acme.mitiendanube.com/x", "https://us.i.posthog.com/static/array.js", "https://assets.vtexassets.com/a.js",
+    "https://static.hotjar.com/c/hotjar-1.js", "https://www.googletagmanager.com/gtm.js", "https://www.googletagmanager.com/gtag/js", "https://connect.facebook.net/en_US/fbevents.js",
+  ])).sort(), ["Google Analytics 4", "Google Tag Manager", "Hotjar", "Meta Pixel", "Nuvemshop", "PostHog", "VTEX"]);
+  // sinais por caminho, em qualquer servidor
+  assert.deepEqual(names(raw(["https://www.loja.test/_next/static/chunks/a.js", "https://cdn.loja.test/cdn/shop/files/x.js", "https://www.loja.test/ingest/static/array.js"])).sort(), ["Next.js", "PostHog", "Shopify"]);
+});

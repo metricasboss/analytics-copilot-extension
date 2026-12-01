@@ -5,37 +5,49 @@
 // valores de cookies nem de variáveis, e os endereços saem sem query.
 
 export const SIGNATURES = [
-  // [categoria, nome, { globals, hosts (endereço de script/link), cookies (nome), generator }]
-  ["Plataforma", "VTEX", { globals: ["vtex", "vtexjs", "__RUNTIME__"], hosts: /vtexassets\.com|vteximg\.com\.br|vtexcommercestable|\.vtex\.com(\.br)?\//, cookies: /^(VtexRCMacIdv7|VtexRCSessionIdv7|vtex_session|vtex_segment|checkout\.vtex\.com)/, generator: /vtex/i }],
-  ["Plataforma", "Shopify", { globals: ["Shopify"], hosts: /cdn\.shopify\.com|\/cdn\/shop\//, cookies: /^_shopify_/, generator: /shopify/i }],
-  ["Plataforma", "Nuvemshop", { hosts: /(tiendanube|nuvemshop|mitiendanube)\.com|\.nuvemcdn\.|dcdn\.mitiendanube/, generator: /nuvemshop|tiendanube/i }],
-  ["Plataforma", "Magento", { globals: ["Magento"], hosts: /\/static\/(version\d+\/)?frontend\//, cookies: /^(mage-|X-Magento-)/, generator: /magento/i }],
-  ["Plataforma", "WooCommerce", { globals: ["woocommerce_params", "wc_add_to_cart_params"], hosts: /\/plugins\/woocommerce\//, cookies: /^woocommerce_/, generator: /woocommerce/i }],
-  ["Plataforma", "Tray", { hosts: /\.tcdn\.com\.br|traycorp|\.tray\.com\.br/ }],
-  ["Plataforma", "Loja Integrada", { globals: ["LOJA_ID"], hosts: /cdn\.awsli\.com\.br|lojaintegrada\.com\.br/ }],
-  ["Plataforma", "Wake", { hosts: /fbitsstatic\.net|\.fbits\.net/ }],
+  // [categoria, nome, { globals, cookies (nome), generator, e os endereços de script/link:
+  //   hosts: só o NOME DO SERVIDOR; paths: só o CAMINHO; urls: servidor+caminho, ancorado no início }]
+  // Servidor e caminho nunca se misturam: um arquivo do próprio site chamado
+  // "nuvemshop.com.png" não faz a loja parecer Nuvemshop.
+  ["Plataforma", "VTEX", { globals: ["vtex", "vtexjs", "__RUNTIME__"], hosts: /vtexassets\.com$|vteximg\.com\.br$|vtexcommercestable|\.vtex\.com(\.br)?$/, cookies: /^(VtexRCMacIdv7|VtexRCSessionIdv7|vtex_session|vtex_segment|checkout\.vtex\.com)/, generator: /vtex/i }],
+  ["Plataforma", "Shopify", { globals: ["Shopify"], hosts: /^cdn\.shopify\.com$/, paths: /\/cdn\/shop\//, cookies: /^_shopify_/, generator: /shopify/i }],
+  ["Plataforma", "Nuvemshop", { hosts: /(tiendanube|nuvemshop|mitiendanube)\.com$|\.nuvemcdn\.|^dcdn\.mitiendanube/, generator: /nuvemshop|tiendanube/i }],
+  ["Plataforma", "Magento", { globals: ["Magento"], paths: /\/static\/(version\d+\/)?frontend\//, cookies: /^(mage-|X-Magento-)/, generator: /magento/i }],
+  ["Plataforma", "WooCommerce", { globals: ["woocommerce_params", "wc_add_to_cart_params"], paths: /\/plugins\/woocommerce\//, cookies: /^woocommerce_/, generator: /woocommerce/i }],
+  ["Plataforma", "Tray", { hosts: /\.tcdn\.com\.br$|traycorp|\.tray\.com\.br$/ }],
+  ["Plataforma", "Loja Integrada", { globals: ["LOJA_ID"], hosts: /^cdn\.awsli\.com\.br$|lojaintegrada\.com\.br$/ }],
+  ["Plataforma", "Wake", { hosts: /fbitsstatic\.net$|\.fbits\.net$/ }],
 
-  ["Mensuração", "Google Tag Manager", { globals: ["google_tag_manager"], hosts: /googletagmanager\.com\/gtm\.js/ }],
-  ["Mensuração", "Google Analytics 4", { hosts: /googletagmanager\.com\/gtag\/js|google-analytics\.com\/g\//, cookies: /^_ga_/ }],
-  ["Mensuração", "Google Ads", { hosts: /googleadservices\.com|googleads\.g\.doubleclick\.net|\/pagead\/conversion/, cookies: /^_gcl_au/ }],
-  ["Mensuração", "Meta Pixel", { globals: ["fbq"], hosts: /connect\.facebook\.net\/.+\/fbevents\.js/, cookies: /^_fbp/ }],
-  ["Mensuração", "TikTok Pixel", { globals: ["ttq"], hosts: /analytics\.tiktok\.com/, cookies: /^_ttp/ }],
+  ["Mensuração", "Google Tag Manager", { globals: ["google_tag_manager"], urls: /^(www\.)?googletagmanager\.com\/gtm\.js/ }],
+  ["Mensuração", "Google Analytics 4", { urls: /^(www\.)?googletagmanager\.com\/gtag\/js|^(www\.)?google-analytics\.com\/g\//, cookies: /^_ga_/ }],
+  ["Mensuração", "Google Ads", { hosts: /(^|\.)googleadservices\.com$|^googleads\.g\.doubleclick\.net$/, paths: /\/pagead\/conversion/, cookies: /^_gcl_au/ }],
+  ["Mensuração", "Meta Pixel", { globals: ["fbq"], urls: /^connect\.facebook\.net\/.+\/fbevents\.js/, cookies: /^_fbp/ }],
+  ["Mensuração", "TikTok Pixel", { globals: ["ttq"], hosts: /^analytics\.tiktok\.com$/, cookies: /^_ttp/ }],
 
-  ["Testes A/B", "VWO", { globals: ["_vwo_code", "VWO"], hosts: /visualwebsiteoptimizer\.com/, cookies: /^_vwo_/ }],
-  ["Testes A/B", "Optimizely", { globals: ["optimizely"], hosts: /cdn\.optimizely\.com/, cookies: /^optimizely/ }],
-  ["Testes A/B", "AB Tasty", { globals: ["ABTasty"], hosts: /abtasty\.com/, cookies: /^ABTasty/ }],
+  ["Testes A/B", "VWO", { globals: ["_vwo_code", "VWO"], hosts: /visualwebsiteoptimizer\.com$/, cookies: /^_vwo_/ }],
+  ["Testes A/B", "Optimizely", { globals: ["optimizely"], hosts: /^cdn\.optimizely\.com$/, cookies: /^optimizely/ }],
+  ["Testes A/B", "AB Tasty", { globals: ["ABTasty"], hosts: /abtasty\.com$/, cookies: /^ABTasty/ }],
 
-  ["Comportamento", "Microsoft Clarity", { globals: ["clarity"], hosts: /clarity\.ms/, cookies: /^_clck|^_clsk/ }],
-  ["Comportamento", "Hotjar", { globals: ["hj", "_hjSettings"], hosts: /static\.hotjar\.com|script\.hotjar\.com/, cookies: /^_hj/ }],
-  ["Comportamento", "PostHog", { globals: ["posthog"], hosts: /posthog\.com|\/ingest\/static\/(array|recorder)/, cookies: /^ph_/ }],
-  ["Comportamento", "Amplitude", { globals: ["amplitude"], hosts: /cdn\.amplitude\.com/, cookies: /^AMP_/ }],
+  ["Comportamento", "Microsoft Clarity", { globals: ["clarity"], hosts: /(^|\.)clarity\.ms$/, cookies: /^_clck|^_clsk/ }],
+  ["Comportamento", "Hotjar", { globals: ["hj", "_hjSettings"], hosts: /^(static|script)\.hotjar\.com$/, cookies: /^_hj/ }],
+  ["Comportamento", "PostHog", { globals: ["posthog"], hosts: /(^|\.)posthog\.com$/, paths: /\/ingest\/static\/(array|recorder)/, cookies: /^ph_/ }],
+  ["Comportamento", "Amplitude", { globals: ["amplitude"], hosts: /^cdn\.amplitude\.com$/, cookies: /^AMP_/ }],
 
-  ["Consentimento", "OneTrust", { globals: ["OneTrust"], hosts: /cdn\.cookielaw\.org|onetrust\.com/, cookies: /^OptanonConsent/ }],
-  ["Consentimento", "Cookiebot", { globals: ["Cookiebot"], hosts: /consent\.cookiebot\.com/, cookies: /^CookieConsent$/ }],
-  ["Consentimento", "AdOpt", { hosts: /goadopt\.io/ }],
+  ["Consentimento", "OneTrust", { globals: ["OneTrust"], hosts: /^cdn\.cookielaw\.org$|onetrust\.com$/, cookies: /^OptanonConsent/ }],
+  ["Consentimento", "Cookiebot", { globals: ["Cookiebot"], hosts: /^consent\.cookiebot\.com$/, cookies: /^CookieConsent$/ }],
+  ["Consentimento", "AdOpt", { hosts: /goadopt\.io$/ }],
 
-  ["Base técnica", "Next.js", { globals: ["__NEXT_DATA__", "__next_f", "next"], hosts: /\/_next\/static\// }],
+  ["Base técnica", "Next.js", { globals: ["__NEXT_DATA__", "__next_f", "next"], paths: /\/_next\/static\// }],
 ];
+
+/** O endereço bate com a assinatura? Servidor, caminho e servidor+caminho são testados separadamente. */
+export function addressMatches(signature, address) {
+  let url;
+  try { url = new URL(address); } catch { return false; }
+  return Boolean(
+    signature.hosts?.test(url.hostname) || signature.paths?.test(url.pathname) || signature.urls?.test(url.hostname + url.pathname),
+  );
+}
 
 export function collectStack(globalNames) {
   const addresses = new Set();
@@ -85,7 +97,7 @@ export function resolveStack(raw) {
     const evidence = [];
     const global = (signature.globals ?? []).find((g) => raw.globals.includes(g));
     if (global) evidence.push(["global", `variável ${global}`]);
-    const address = signature.hosts && raw.addresses.find((a) => signature.hosts.test(a));
+    const address = raw.addresses.find((a) => addressMatches(signature, a));
     if (address) evidence.push(["recurso", `recurso de ${new URL(address).hostname}`]);
     const cookie = signature.cookies && raw.cookies.find((c) => signature.cookies.test(c));
     if (cookie) evidence.push(["cookie", `cookie com nome conhecido`]);
