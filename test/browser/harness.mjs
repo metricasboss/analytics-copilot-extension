@@ -71,7 +71,7 @@ export function browserTest(name, expected, body, { network = false } = {}) {
           ws.send(JSON.stringify({ id, method, params }));
         });
       const ev = async (expression) => {
-        const r = await cdp("Runtime.evaluate", { expression, returnByValue: true });
+        const r = await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
         if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception.description);
         return r.result.value;
       };

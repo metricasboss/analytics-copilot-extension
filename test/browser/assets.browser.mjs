@@ -6,7 +6,7 @@ import { captureAssets } from "../../extension/lib/assets.js";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWMjWwAAAABJRU5ErkJggg==", "base64");
 
-browserTest("imagens da marca: lê do que o Chrome já carregou", 5, async ({ cdp, ev, wait, check }) => {
+browserTest("imagens da marca: lê do que o Chrome já carregou", 6, async ({ cdp, ev, wait, check }) => {
   let hits = 0;
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40" viewBox="0 0 120 40"><path d="M0 0h120v40z" fill="#f37341"/></svg>';
   const pages = {
@@ -36,5 +36,13 @@ browserTest("imagens da marca: lê do que o Chrome já carregou", 5, async ({ cd
   const overviewRefs = brand.logos.map((l) => l.url || l.ref);
   check("toda chave de logo do resumo tem imagem", overviewRefs.every((r) => assets.some((a) => a.ref === r.split("?")[0])));
   check("sem nota quando tudo foi lido", notes.length === 0);
+  // O que o app vai mostrar é um arquivo solto: precisa abrir como imagem, não só dentro da página.
+  const decodes = await ev(`new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img.naturalWidth > 0);
+    img.onerror = () => resolve(false);
+    img.src = "data:image/svg+xml;base64,${inline.data}";
+  })`);
+  check("o SVG do logo abre como imagem solta (tem xmlns)", decodes === true);
   server.closeAllConnections(); server.close();
 });

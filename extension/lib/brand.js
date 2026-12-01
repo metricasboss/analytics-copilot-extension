@@ -58,7 +58,8 @@ export function collectBrand() {
     if (!named && r.width < 24) continue; // ícone solto no link da home não é logo
     const svg = el.tagName.toLowerCase() === "svg";
     // Só entra no pedido de imagens (capture_assets); não vai no JSON da visão geral.
-    const markup = svg ? el.outerHTML.slice(0, 30_000) : "";
+    // XML de verdade (com xmlns): como arquivo solto, o SVG do HTML não abre como imagem.
+    const markup = svg ? new XMLSerializer().serializeToString(el).slice(0, 30_000) : "";
     let hash = 0x811c9dc5;
     for (const ch of markup) hash = Math.imul(hash ^ ch.charCodeAt(0), 0x01000193) >>> 0;
     logos.push({
