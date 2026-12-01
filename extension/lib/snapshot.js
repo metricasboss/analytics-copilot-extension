@@ -8,7 +8,28 @@ const SECTIONS = new Set("banner navigation main contentinfo complementary form 
 const clean = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 const clip = (s, n = 160) => (s.length > n ? s.slice(0, n) + "…" : s);
 
-export function summarizeAxTree(nodes, { maxChars = 24000 } = {}) {
+// Destino do link sem query, que costuma levar token e dado pessoal. Do fragmento
+// só passa âncora simples (#planos): tokens vêm como chave=valor ou são longos.
+export function linkTarget(href, pageUrl) {
+  let url, page;
+  try {
+    page = pageUrl ? new URL(pageUrl) : null;
+    url = new URL(href, page ?? undefined);
+  } catch {
+    return "";
+  }
+  if (url.protocol === "mailto:" || url.protocol === "tel:") return url.protocol;
+  if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+  if (/(^|\.)(wa\.me|whatsapp\.com)$/.test(url.hostname)) return url.origin; // o caminho é o telefone
+  const anchor = /^#[A-Za-z][A-Za-z0-9_-]{0,30}$/.test(url.hash) ? url.hash : "";
+  const samePage = page && url.origin === page.origin && url.pathname === page.pathname;
+  if (samePage && anchor) return anchor;
+  return clip((page && url.origin === page.origin ? url.pathname : url.origin + url.pathname) + anchor, 120);
+}
+
+const property = (node, name) => (node.properties ?? []).find((p) => p.name === name)?.value?.value;
+
+export function summarizeAxTree(nodes, { maxChars = 24000, pageUrl = "", headingText = new Map() } = {}) {
   const byId = new Map(nodes.map((n) => [n.nodeId, n]));
   const lines = [];
   let last = "";
@@ -35,13 +56,18 @@ export function summarizeAxTree(nodes, { maxChars = 24000 } = {}) {
           .filter((p) => p.value?.value !== false && p.value?.value !== "false")
           .map((p) => p.name);
         const id = node.backendDOMNodeId ?? "-";
-        push(depth, `[${id}] ${role} "${clip(name)}"${flags.length ? ` (${flags.join(", ")})` : ""}`);
+        const target = role === "link" ? linkTarget(property(node, "url") ?? "", pageUrl) : "";
+        push(depth, `[${id}] ${role} "${clip(name)}"${flags.length ? ` (${flags.join(", ")})` : ""}${target ? ` -> ${target}` : ""}`);
         // O que a pessoa digitou aparece como filho do campo: não descer.
         if (["textbox", "searchbox", "spinbutton"].includes(role)) continue;
         childCovered = name;
         childDepth++;
       } else if (role === "heading" && name) {
-        push(depth, `# ${clip(name)}`);
+        // O nome acessível perde o espaço quando a linha quebra entre dois trechos.
+        const fromDom = clean(headingText.get(node.backendDOMNodeId));
+        const bare = (v) => v.replace(/\s/g, "").toLowerCase();
+        const title = fromDom && bare(fromDom) === bare(name) ? fromDom : name;
+        push(depth, `${"#".repeat(property(node, "level") ?? 1)} ${clip(title)}`);
         childCovered = name;
       } else if (role === "image" && name && !covered.includes(name)) {
         push(depth, `img "${clip(name)}"`);

@@ -1,5 +1,10 @@
 import { summarizeAxTree } from "./lib/snapshot.js";
 import { collectDesign, formatDesign } from "./lib/design.js";
+import { hideOverlay, showOverlay } from "./lib/overlay.js";
+import { readHeadingText } from "./lib/headings.js";
+import { collectBrand, formatBrand, resolveBrand } from "./lib/brand.js";
+import { collectImages, formatImages } from "./lib/images.js";
+import { collectComponents, formatComponents } from "./lib/components.js";
 
 const HOST = "com.metricasboss.copilot_bridge";
 let port = null;
@@ -11,15 +16,35 @@ let activity = []; // só em memória
 const COMMANDS = {
   async page_snapshot(tabId) {
     const { nodes } = await chrome.debugger.sendCommand({ tabId }, "Accessibility.getFullAXTree");
+    const headingText = await readHeadingText(nodes, (method, params) => chrome.debugger.sendCommand({ tabId }, method, params));
     const tab = await chrome.tabs.get(tabId);
     const url = tab.url ? new URL(tab.url) : null;
-    return `URL: ${url ? url.origin + url.pathname : "(sem acesso)"}\n${summarizeAxTree(nodes)}`;
+    return `URL: ${url ? url.origin + url.pathname : "(sem acesso)"}\n${summarizeAxTree(nodes, { pageUrl: tab.url, headingText })}`;
   },
   async extract_design(tabId) {
-    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: collectDesign });
-    return formatDesign(result);
+    const run = async (func) => (await chrome.scripting.executeScript({ target: { tabId }, func }))[0].result;
+    const [design, brand] = [await run(collectDesign), await run(collectBrand)];
+    const [components, images] = [await run(collectComponents), await run(collectImages)];
+    return [formatDesign(design, formatBrand(resolveBrand(brand))), formatComponents(components), formatImages(images)].join("\n");
   },
 };
+
+const WORKING = {
+  page_snapshot: "Analytics Copilot está lendo a página…",
+  extract_design: "Analytics Copilot está extraindo o design…",
+};
+
+// O overlay é enfeite: se não der para injetar, o comando roda do mesmo jeito.
+// A resposta não espera a animação terminar.
+async function withOverlay(tabId, command, run) {
+  const inject = (func, arg) => chrome.scripting.executeScript({ target: { tabId }, func, args: [arg] }).catch(() => {});
+  await inject(showOverlay, WORKING[command]);
+  try {
+    return await run();
+  } finally {
+    inject(hideOverlay, 1800);
+  }
+}
 
 async function badge(text, title) {
   await chrome.action.setBadgeText({ text });
@@ -45,7 +70,8 @@ function connectHost() {
       try {
         if (!Object.hasOwn(COMMANDS, command)) throw new Error(`comando desconhecido: ${command}`);
         if (sharedTabId === null) throw new Error("Nenhuma aba compartilhada: abra a extensão e compartilhe uma aba.");
-        const result = await COMMANDS[command](sharedTabId);
+        const tabId = sharedTabId;
+        const result = await withOverlay(tabId, command, () => COMMANDS[command](tabId));
         activity = [{ command, at: Date.now() }, ...activity].slice(0, 5);
         current.postMessage({ id, result });
       } catch (e) {
