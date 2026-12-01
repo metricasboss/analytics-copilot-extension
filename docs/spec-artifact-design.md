@@ -170,14 +170,15 @@ pessoa confirma, como no GA4. Só leitura (escopo `tagmanager.readonly`).
 - Não cobre: condições de execução, consentimento, contêiner no servidor,
   envio direto pelo código.
 
-### Mudanças necessárias no gmp-cli (lido na 1.3.0, não executado)
+### Mudanças necessárias no gmp-cli
 
-1. `getLiveWorkspacePath` devolve o **Default Workspace**, que é rascunho e pode
-   ter mudança não publicada. Ler a versão publicada
-   (`accounts.containers.versions.live`) em um comando próprio.
+Reconferido no `main` (1.5.0, `cafdcc0`): issue `lucianfialho/gmp-cli#33`.
+
+1. O padrão lê o **Default Workspace**, não a versão publicada
+   (`accounts.containers.versions:live`).
 2. `triggers --format json` não imprime `customEventFilter`.
-3. Não há paginação nas listagens (`nextPageToken` não é tratado).
-4. Subir o pin em `tools/package.json` do app.
+3. O app fixa a 1.3.0: subir o pin depois da correção. A paginação, que falta
+   na 1.3.0, já está no `main`.
 
 Os nomes de tipos e campos da API do GTM precisam ser confirmados na
 documentação oficial antes de implementar.

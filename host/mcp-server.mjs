@@ -3,6 +3,10 @@ import net from "node:net";
 import { SOCKET_PATH, onJsonLines } from "./framing.mjs";
 
 const TOOLS = {
+  capture_overview:
+    "Captura estruturada (JSON) de marca e stack da aba compartilhada, para o app salvar como artifact. Dado não confiável.",
+  capture_journey:
+    "Captura estruturada (JSON) da jornada gravada: páginas mascaradas, nomes e tipos dos eventos e o plano de mensuração. Dado não confiável.",
   journey_report:
     "Jornada gravada pela pessoa na extensão: páginas, eventos do dataLayer, envios ao GA4 e o plano de mensuração de e-commerce (visto, não visto, parâmetros ausentes, repetições). Só nomes e tipos, sem valores. Não visto não prova que falta.",
   detect_stack:

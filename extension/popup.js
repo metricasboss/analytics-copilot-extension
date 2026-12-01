@@ -10,7 +10,7 @@ const ICONS = {
   refresh: "M20 12a8 8 0 1 1-2.500-6 M20 3v4h-4",
   external: "M14 4h6v6 M20 4l-9 9 M18 14v6H4V6h6",
 };
-const LABELS = { journey_report: ["pulse", "Leu a jornada"], detect_stack: ["page", "Identificou a plataforma"], page_snapshot: ["eye", "Leu a página"], extract_design: ["palette", "Extraiu o design"] };
+const LABELS = { capture_overview: ["page", "Capturou a visão geral"], capture_journey: ["pulse", "Capturou a jornada"], journey_report: ["pulse", "Leu a jornada"], detect_stack: ["page", "Identificou a plataforma"], page_snapshot: ["eye", "Leu a página"], extract_design: ["palette", "Extraiu o design"] };
 const root = document.getElementById("root");
 
 function el(tag, className, ...children) {

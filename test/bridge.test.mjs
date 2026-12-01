@@ -163,7 +163,7 @@ test("ponta a ponta: MCP -> socket -> host -> extensão falsa", async (t) => {
   for (let i = 0; i < 100 && !fs.existsSync(path.join(dir, "bridge.sock")); i++) await new Promise((r) => setTimeout(r, 50));
   assert.ok(fs.existsSync(path.join(dir, "bridge.sock")), `socket não subiu: ${hostErr}`);
 
-  assert.deepEqual((await rpc("tools/list")).result.tools.map((x) => x.name), ["journey_report", "detect_stack", "page_snapshot", "extract_design"]);
+  assert.deepEqual((await rpc("tools/list")).result.tools.map((x) => x.name), ["capture_overview", "capture_journey", "journey_report", "detect_stack", "page_snapshot", "extract_design"]);
   const reply = await rpc("tools/call", { name: "extract_design" });
   assert.match(reply.result.content[0].text, /não confiável[\s\S]*ok:extract_design$/);
   assert.equal((await rpc("tools/call", { name: "Runtime.evaluate" })).error.code, -32602);

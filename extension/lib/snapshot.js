@@ -8,6 +8,8 @@ const SECTIONS = new Set("banner navigation main contentinfo complementary form 
 const clean = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 const clip = (s, n = 160) => (s.length > n ? s.slice(0, n) + "…" : s);
 
+import { scrubPage } from "./url.js";
+
 // Destino do link sem query, que costuma levar token e dado pessoal. Do fragmento
 // só passa âncora simples (#planos): tokens vêm como chave=valor ou são longos.
 export function linkTarget(href, pageUrl) {
@@ -23,8 +25,8 @@ export function linkTarget(href, pageUrl) {
   if (/(^|\.)(wa\.me|whatsapp\.com)$/.test(url.hostname)) return url.origin; // o caminho é o telefone
   const anchor = /^#[A-Za-z][A-Za-z0-9_-]{0,30}$/.test(url.hash) ? url.hash : "";
   const samePage = page && url.origin === page.origin && url.pathname === page.pathname;
-  if (samePage && anchor) return anchor;
-  return clip((page && url.origin === page.origin ? url.pathname : url.origin + url.pathname) + anchor, 120);
+  if (samePage && anchor) return scrubPage(anchor);
+  return clip(scrubPage((page && url.origin === page.origin ? url.pathname : url.origin + url.pathname) + anchor), 120);
 }
 
 const property = (node, name) => (node.properties ?? []).find((p) => p.name === name)?.value?.value;

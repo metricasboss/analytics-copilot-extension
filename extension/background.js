@@ -6,6 +6,8 @@ import { collectStack, formatStack, globalNames, resolveStack } from "./lib/stac
 import { collectMenus, formatMenus } from "./lib/menus.js";
 import { collectCopy, formatCopy } from "./lib/copy.js";
 import { formatJourney, startRecording } from "./lib/journey.js";
+import { scrub, scrubPage } from "./lib/url.js";
+import { journeyCapture, overviewCapture } from "./lib/capture.js";
 import { collectBrand, formatBrand, resolveBrand } from "./lib/brand.js";
 import { collectImages, formatImages } from "./lib/images.js";
 import { collectComponents, formatComponents } from "./lib/components.js";
@@ -24,26 +26,40 @@ const COMMANDS = {
   async journey_report() {
     return formatJourney(recording);
   },
+  // Capturas estruturadas (JSON) para o app: ele valida e grava o artifact.
+  async capture_journey() {
+    return journeyCapture(recording);
+  },
+  async capture_overview(tabId) {
+    const run = async (func, extra = {}) =>
+      (await chrome.scripting.executeScript({ target: { tabId }, func, ...extra }))[0].result;
+    const brand = scrub.brand(await run(collectBrand));
+    const stack = scrub.stack(await run(collectStack, { world: "MAIN", args: [globalNames()] }));
+    return overviewCapture({ url: stack.url, brand: resolveBrand(brand), stack: resolveStack(stack) });
+  },
   async page_snapshot(tabId) {
     const { nodes } = await chrome.debugger.sendCommand({ tabId }, "Accessibility.getFullAXTree");
     const headingText = await readHeadingText(nodes, (method, params) => chrome.debugger.sendCommand({ tabId }, method, params));
     const tab = await chrome.tabs.get(tabId);
     const url = tab.url ? new URL(tab.url) : null;
-    return `URL: ${url ? url.origin + url.pathname : "(sem acesso)"}\n${summarizeAxTree(nodes, { pageUrl: tab.url, headingText })}`;
+    return `URL: ${url ? scrubPage(url.origin + url.pathname) : "(sem acesso)"}\n${summarizeAxTree(nodes, { pageUrl: tab.url, headingText })}`;
   },
   async detect_stack(tabId) {
     // MAIN: precisa enxergar as variáveis globais. A função é fixa, do pacote.
     const [{ result }] = await chrome.scripting.executeScript({
       target: { tabId }, world: "MAIN", func: collectStack, args: [globalNames()],
     });
-    return formatStack(resolveStack(result));
+    return formatStack(resolveStack(scrub.stack(result)));
   },
   async extract_design(tabId) {
     const run = async (func) => (await chrome.scripting.executeScript({ target: { tabId }, func }))[0].result;
     const [design, brand] = [await run(collectDesign), await run(collectBrand)];
     const [components, images, menus] = [await run(collectComponents), await run(collectImages), await run(collectMenus)];
     const copy = await run(collectCopy);
-    return [formatDesign(design, formatBrand(resolveBrand(brand))), formatCopy(copy), formatMenus(menus), formatComponents(components), formatImages(images)].join("\n");
+    return [
+      formatDesign(scrub.design(design), formatBrand(resolveBrand(scrub.brand(brand)))),
+      formatCopy(scrub.copy(copy)), formatMenus(scrub.menus(menus)), formatComponents(components), formatImages(scrub.images(images)),
+    ].join("\n");
   },
 };
 
@@ -51,6 +67,7 @@ const WORKING = {
   page_snapshot: "Analytics Copilot está lendo a página…",
   extract_design: "Analytics Copilot está extraindo o design…",
   detect_stack: "Analytics Copilot está identificando a plataforma…",
+  capture_overview: "Analytics Copilot está capturando a visão geral…",
 };
 
 // O overlay é enfeite: se não der para injetar, o comando roda do mesmo jeito.
@@ -80,8 +97,15 @@ function connectHost() {
       port = null;
       ready = null;
       reject(new Error("o host não respondeu"));
-    }, 4000);
-    current.onMessage.addListener(async ({ type, id, command }) => {
+    }, 5000);
+    current.onMessage.addListener(async ({ type, id, command, reason }) => {
+      if (type === "unavailable") {
+        clearTimeout(timer);
+        current.disconnect();
+        port = null;
+        ready = null;
+        return reject(new Error(String(reason)));
+      }
       if (type === "ready") {
         clearTimeout(timer);
         return resolve();
@@ -89,12 +113,13 @@ function connectHost() {
       try {
         if (!Object.hasOwn(COMMANDS, command)) throw new Error(`comando desconhecido: ${command}`);
         // O relatório está na memória: não depende de aba compartilhada.
-        if (command !== "journey_report" && sharedTabId === null) {
+        const fromMemory = command === "journey_report" || command === "capture_journey";
+        if (!fromMemory && sharedTabId === null) {
           throw new Error("Nenhuma aba compartilhada: abra a extensão e compartilhe uma aba.");
         }
         const tabId = sharedTabId;
         // O relatório não lê a página: sem animação.
-        const result = command === "journey_report"
+        const result = fromMemory
           ? await COMMANDS[command](tabId)
           : await withOverlay(tabId, command, () => COMMANDS[command](tabId));
         activity = [{ command, at: Date.now() }, ...activity].slice(0, 5);
