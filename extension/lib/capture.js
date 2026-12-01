@@ -6,6 +6,7 @@ import { analyzeRecording } from "./journey.js";
 
 export const PROTOCOL = 1;
 export const MAX_CAPTURE_BYTES = 200_000;
+export const MAX_ASSETS_BYTES = 1_300_000;
 
 const take = (list, max, notes, label) => {
   if (list.length > max) notes.push(`${label}: ${list.length - max} item(ns) fora do limite`);
@@ -30,7 +31,8 @@ export function overviewCapture({ url, brand, stack }, now = Date.now()) {
     brand: {
       label: { value: brand.name.value, confidence: brand.name.confidence, evidence: brand.name.evidence },
       colors: brand.colors.map(({ color, confidence, neutral, evidence }) => ({ color, confidence, neutral, evidence })),
-      logos: brand.logos.map(({ kind, url: logoUrl, size }) => ({ kind, url: logoUrl ?? "", size: size ?? "" })),
+      // `ref` liga o logo à imagem guardada pelo app (capture_assets).
+      logos: brand.logos.map(({ kind, url: logoUrl, size, ref }) => ({ kind, url: logoUrl ?? "", size: size ?? "", ref: logoUrl || ref || "" })),
       icons: brand.icons.map(({ url: iconUrl }) => ({ url: iconUrl })),
       fonts: Object.entries(brand.roles).map(([role, family]) => ({ role, family })),
     },
@@ -38,6 +40,17 @@ export function overviewCapture({ url, brand, stack }, now = Date.now()) {
       category: f.category, label: f.name, confidence: f.confidence, ids: f.ids, evidence: f.evidence,
     })),
   }, notes, now);
+}
+
+// "Imagens da marca": os bytes que o Chrome já tinha carregado. O app valida de novo.
+export function assetsCapture({ url, assets, notes }, now = Date.now()) {
+  const capture = {
+    protocol: PROTOCOL, kind: "assets", capturedAt: new Date(now).toISOString(), source: { url, host: host(url) },
+    assets: assets.map(({ ref, mime, data }) => ({ ref, mime, data })), notes,
+  };
+  const text = JSON.stringify(capture);
+  if (new TextEncoder().encode(text).length > MAX_ASSETS_BYTES) throw new Error("As imagens passaram do tamanho máximo.");
+  return text;
 }
 
 // "Jornada": páginas mascaradas, eventos só com nomes e tipos, e o plano.

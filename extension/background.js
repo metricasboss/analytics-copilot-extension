@@ -7,7 +7,8 @@ import { collectMenus, formatMenus } from "./lib/menus.js";
 import { collectCopy, formatCopy } from "./lib/copy.js";
 import { formatJourney, startRecording } from "./lib/journey.js";
 import { scrub, scrubPage } from "./lib/url.js";
-import { journeyCapture, overviewCapture } from "./lib/capture.js";
+import { assetsCapture, journeyCapture, overviewCapture } from "./lib/capture.js";
+import { captureAssets } from "./lib/assets.js";
 import { collectBrand, formatBrand, resolveBrand } from "./lib/brand.js";
 import { collectImages, formatImages } from "./lib/images.js";
 import { collectComponents, formatComponents } from "./lib/components.js";
@@ -36,6 +37,16 @@ const COMMANDS = {
     const brand = scrub.brand(await run(collectBrand));
     const stack = scrub.stack(await run(collectStack, { world: "MAIN", args: [globalNames()] }));
     return overviewCapture({ url: stack.url, brand: resolveBrand(brand), stack: resolveStack(stack) });
+  },
+  // Imagens da marca: os bytes que a aba já carregou, para o app guardar uma cópia.
+  async capture_assets(tabId) {
+    const raw = (await chrome.scripting.executeScript({ target: { tabId }, func: collectBrand }))[0].result;
+    const send = (method, params) => chrome.debugger.sendCommand({ tabId }, method, params);
+    await send("Page.enable");
+    const brand = resolveBrand(raw);
+    // Sem favicons: o Chrome os carrega fora da página e ler exigiria pedir de novo ao site.
+    const { assets, notes } = await captureAssets({ logos: brand.logos, icons: [] }, send);
+    return assetsCapture({ url: scrub.design({ url: (await chrome.tabs.get(tabId)).url }).url, assets, notes });
   },
   async page_snapshot(tabId) {
     const { nodes } = await chrome.debugger.sendCommand({ tabId }, "Accessibility.getFullAXTree");
@@ -68,6 +79,7 @@ const WORKING = {
   extract_design: "Analytics Copilot está extraindo o design…",
   detect_stack: "Analytics Copilot está identificando a plataforma…",
   capture_overview: "Analytics Copilot está capturando a visão geral…",
+  capture_assets: "Analytics Copilot está lendo as imagens da marca…",
 };
 
 // O overlay é enfeite: se não der para injetar, o comando roda do mesmo jeito.

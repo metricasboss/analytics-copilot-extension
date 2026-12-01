@@ -57,9 +57,16 @@ export function collectBrand() {
     if (!isHome(link) && !named) continue;
     if (!named && r.width < 24) continue; // ícone solto no link da home não é logo
     const svg = el.tagName.toLowerCase() === "svg";
+    // Só entra no pedido de imagens (capture_assets); não vai no JSON da visão geral.
+    const markup = svg ? el.outerHTML.slice(0, 30_000) : "";
+    let hash = 0x811c9dc5;
+    for (const ch of markup) hash = Math.imul(hash ^ ch.charCodeAt(0), 0x01000193) >>> 0;
     logos.push({
       kind: svg ? "svg no código da página" : "imagem",
       url: svg ? "" : assetUrl(el.currentSrc || el.src),
+      // O Chrome só acha o recurso pelo endereço exato. Usado só em capture_assets, nunca emitido.
+      rawUrl: svg ? "" : el.currentSrc || el.src,
+      ref: svg ? `svg:${hash.toString(16)}` : "", svg: markup.length < 30_000 ? markup : "",
       label, home: isHome(link), named,
       size: `${Math.round(r.width)}×${Math.round(r.height)}`,
     });
@@ -73,7 +80,7 @@ export function collectBrand() {
   }
 
   const icons = [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')]
-    .map((l) => ({ rel: l.rel, url: assetUrl(l.href) })).filter((i) => i.url).slice(0, 4);
+    .map((l) => ({ rel: l.rel, url: assetUrl(l.href), rawUrl: l.href })).filter((i) => i.url).slice(0, 4);
 
   const root = getComputedStyle(document.documentElement);
   // --accent fica de fora de propósito: em vários kits ele é um cinza de interface.
