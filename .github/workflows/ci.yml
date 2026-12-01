@@ -1,0 +1,39 @@
+# Testa e monta o zip. NÃO envia nada à Chrome Web Store: o envio automático
+# depende de o item existir no painel (o primeiro envio é manual) e de
+# credenciais, e vai em um workflow separado, com aprovação.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testar-e-empacotar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Testes
+        run: node --test --test-timeout=20000 --test-force-exit test/*.test.mjs
+      - name: Conferir e montar o pacote
+        run: node scripts/package-extension.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extensao
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 14
