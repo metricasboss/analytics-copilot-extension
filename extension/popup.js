@@ -1,0 +1,98 @@
+const ICONS = {
+  plug: "M9 3v5 M15 3v5 M6 8h12v3a6 6 0 0 1-12 0z M12 17v4",
+  eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  check: "M5 12l5 5 9-10",
+  pulse: "M3 12h4l3-7 4 14 3-7h4",
+  shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4",
+  stop: "M6 6h12v12H6z",
+  page: "M6 3h8l4 4v14H6z M14 3v4h4",
+  palette: "M12 3a9 9 0 1 0 0 18c2 0 1-3 2-4s7 1 7-5c0-5-4-9-9-9z M7.500 11h.1 M11 7.500h.1 M16 9h.1",
+  refresh: "M20 12a8 8 0 1 1-2.500-6 M20 3v4h-4",
+  external: "M14 4h6v6 M20 4l-9 9 M18 14v6H4V6h6",
+};
+const LABELS = { page_snapshot: ["eye", "Leu a página"], extract_design: ["palette", "Extraiu o design"] };
+const root = document.getElementById("root");
+
+function el(tag, className, ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.append(...children); // texto da página entra como texto, nunca como HTML
+  return node;
+}
+
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(svg.namespaceURI, "path");
+  path.setAttribute("d", ICONS[name]);
+  svg.append(path);
+  return svg;
+}
+
+function button(label, iconName, onClick, className) {
+  const node = el("button", className, icon(iconName), label);
+  node.addEventListener("click", () => {
+    node.disabled = true;
+    onClick();
+  });
+  return node;
+}
+
+const pageCard = (tab) =>
+  el("div", "card", el("div", "", el("p", "title", tab.title || "Esta aba"), el("p", "muted", tab.host)));
+
+function ago(at) {
+  const minutes = Math.floor((Date.now() - at) / 60000);
+  return minutes < 1 ? "agora" : `há ${minutes} min`;
+}
+
+function render(state) {
+  if (state.error) {
+    return root.replaceChildren(
+      el("h1", "", icon("plug"), "Não deu certo"),
+      el("p", "muted", state.error),
+      button("Tentar de novo", "refresh", () => send("state")),
+    );
+  }
+  if (!state.connected) {
+    return root.replaceChildren(
+      el("h1", "", icon("plug"), "Falta conectar ao app"),
+      el("p", "muted", "Abra o Analytics Copilot. Depois, tente de novo."),
+      el("p", "muted", `Detalhe: ${state.reason}`),
+      button("Tentar de novo", "refresh", () => send("state")),
+      button("Ainda não tenho o app", "external", () => chrome.tabs.create({ url: "https://analyticscopilot.com.br/" }), "ghost"),
+    );
+  }
+  if (!state.sharing) {
+    return root.replaceChildren(
+      el("span", "pill ok", icon("check"), "Conectada"),
+      el("h1", "", icon("eye"), "Compartilhar esta aba?"),
+      pageCard(state.tab),
+      el("p", "note", icon("shield"), "O agente vai poder ler o texto, os botões e o estilo desta página, inclusive dados pessoais visíveis. Ele não clica nem digita."),
+      button("Compartilhar aba", "eye", () => send("share")),
+    );
+  }
+  const rows = state.activity.map(({ command, at }) => {
+    const [iconName, label] = LABELS[command] ?? ["page", command];
+    return el("div", "row", icon(iconName), el("span", "", label), el("span", "", ago(at)));
+  });
+  if (!rows.length) rows.push(el("div", "muted", "O agente ainda não leu a página."));
+  root.replaceChildren(
+    el("span", "pill", icon("pulse"), "Compartilhando"),
+    el("h1", "", icon("pulse"), "O agente pode ler esta aba"),
+    pageCard(state.tab),
+    el("div", "card", ...rows),
+    button("Parar de compartilhar", "stop", () => send("stop"), "secondary"),
+  );
+}
+
+async function send(type) {
+  try {
+    render((await chrome.runtime.sendMessage({ type })) ?? { error: "A extensão não respondeu." });
+  } catch (e) {
+    render({ error: String(e.message ?? e) });
+  }
+}
+
+send("state");
