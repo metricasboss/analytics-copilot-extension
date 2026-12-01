@@ -13,6 +13,31 @@ export function collectImages() {
       return "";
     }
   };
+  // Com srcset, naturalWidth vem dividido pela densidade. O tamanho real está no
+  // descritor do candidato carregado; sem achá-lo, o tamanho fica desconhecido.
+  const loadedSize = (img) => {
+    if (!img.naturalWidth) return null;
+    const sets = [img, ...(img.parentElement?.tagName === "PICTURE" ? img.parentElement.querySelectorAll("source") : [])]
+      .map((el) => el.getAttribute("srcset")).filter(Boolean);
+    if (!sets.length) return [img.naturalWidth, img.naturalHeight];
+    for (const set of sets) {
+      for (const [, url, number, unit] of set.matchAll(/\s*(\S+?)\s+([\d.]+)([wx])\s*(?:,|$)/g)) {
+        let absolute;
+        try { absolute = new URL(url, location.href).href; } catch { continue; }
+        if (absolute !== img.currentSrc) continue;
+        const width = unit === "w" ? Number(number) : Math.round(img.naturalWidth * Number(number));
+        return [width, Math.round((width * img.naturalHeight) / img.naturalWidth)];
+      }
+    }
+    return null;
+  };
+  // Cabeçalho fixo continua na primeira dobra mesmo com a página rolada.
+  const pageTop = (el) => {
+    for (let node = el; node; node = node.parentElement) {
+      if (/fixed|sticky/.test(getComputedStyle(node).position)) return el.getBoundingClientRect().top;
+    }
+    return el.getBoundingClientRect().top + scrollY;
+  };
   const found = new Map();
   const skipped = { pixels: 0, inline: 0 };
   const add = (url, info) => {
@@ -31,10 +56,10 @@ export function collectImages() {
     add(address(img.currentSrc || img.src), {
       source: "img",
       width: Math.round(r.width), height: Math.round(r.height),
-      natural: img.naturalWidth ? [img.naturalWidth, img.naturalHeight] : null,
+      natural: loadedSize(img),
       alt: img.hasAttribute("alt") ? oneLine(img.alt) : null,
       lazy: img.loading === "lazy",
-      firstFold: r.width > 0 && r.top + scrollY < innerHeight,
+      firstFold: r.width > 0 && pageTop(img) < innerHeight,
       inLink: Boolean(img.closest("a")),
     });
   }
@@ -47,7 +72,7 @@ export function collectImages() {
         source: "fundo CSS",
         width: Math.round(r.width), height: Math.round(r.height),
         natural: null, alt: null, lazy: false,
-        firstFold: r.width > 0 && r.top + scrollY < innerHeight, inLink: false,
+        firstFold: r.width > 0 && pageTop(el) < innerHeight, inLink: false,
       });
     }
   }
@@ -71,7 +96,7 @@ export function formatImages({ total, list, skipped, density }, max = 25) {
     const notes = [
       i.source === "img" ? "" : i.source,
       `${i.width}×${i.height} na tela`,
-      i.natural ? `arquivo ${i.natural[0]}×${i.natural[1]}` : "",
+      i.natural ? `variante carregada ${i.natural[0]}×${i.natural[1]}` : i.source === "img" ? "tamanho carregado desconhecido" : "",
       i.firstFold ? "1ª dobra" : "",
       i.firstFold && i.lazy ? "lazy na 1ª dobra" : "",
       isOversized(i, density) ? "maior que o necessário" : "",

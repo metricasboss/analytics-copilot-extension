@@ -10,7 +10,7 @@ const ICONS = {
   refresh: "M20 12a8 8 0 1 1-2.500-6 M20 3v4h-4",
   external: "M14 4h6v6 M20 4l-9 9 M18 14v6H4V6h6",
 };
-const LABELS = { page_snapshot: ["eye", "Leu a página"], extract_design: ["palette", "Extraiu o design"] };
+const LABELS = { journey_report: ["pulse", "Leu a jornada"], detect_stack: ["page", "Identificou a plataforma"], page_snapshot: ["eye", "Leu a página"], extract_design: ["palette", "Extraiu o design"] };
 const root = document.getElementById("root");
 
 function el(tag, className, ...children) {
@@ -47,6 +47,40 @@ function ago(at) {
   return minutes < 1 ? "agora" : `há ${minutes} min`;
 }
 
+const savedNote = (saved) =>
+  el("p", "note", icon("pulse"), `Jornada guardada: ${saved.pages} página(s), ${saved.events} evento(s). O agente pode ler sem aba compartilhada. Ela se perde se o Chrome encerrar a extensão.`);
+
+// Gravar de novo apaga a anterior: pede um segundo clique.
+function recordButton(saved) {
+  if (!saved) return button("Gravar jornada", "pulse", () => send("record"));
+  const node = el("button", "secondary", icon("refresh"), "Gravar nova jornada");
+  let confirmed = false;
+  node.addEventListener("click", () => {
+    if (confirmed) {
+      node.disabled = true;
+      return send("record");
+    }
+    confirmed = true;
+    node.replaceChildren(icon("refresh"), "Clique de novo para apagar a anterior");
+  });
+  return node;
+}
+
+function journeyControls({ saved }) {
+  if (saved?.running) {
+    return [
+      el("p", "note", icon("pulse"), `Gravando: ${saved.pages} página(s), ${saved.events} evento(s). Navegue normalmente. A extensão só observa.`),
+      button("Atualizar contagem", "refresh", () => send("state"), "ghost"),
+      button("Terminar gravação", "check", () => send("finish")),
+    ];
+  }
+  return [
+    ...(saved ? [savedNote(saved)] : []),
+    el("p", "note", icon("shield"), "A jornada registra etapas, nomes de eventos e campos, sem os valores. Suas ações contam no analytics da loja. Não finalize uma compra real."),
+    recordButton(saved),
+  ];
+}
+
 function render(state) {
   if (state.error) {
     return root.replaceChildren(
@@ -69,6 +103,7 @@ function render(state) {
       el("span", "pill ok", icon("check"), "Conectada"),
       el("h1", "", icon("eye"), "Compartilhar esta aba?"),
       pageCard(state.tab),
+      ...(state.saved ? [savedNote(state.saved)] : []),
       el("p", "note", icon("shield"), "O agente vai poder ler o texto, os botões e o estilo desta página, inclusive dados pessoais visíveis. Ele não clica nem digita."),
       button("Compartilhar aba", "eye", () => send("share")),
     );
@@ -83,6 +118,7 @@ function render(state) {
     el("h1", "", icon("pulse"), "O agente pode ler esta aba"),
     pageCard(state.tab),
     el("div", "card", ...rows),
+    ...journeyControls(state),
     button("Parar de compartilhar", "stop", () => send("stop"), "secondary"),
   );
 }

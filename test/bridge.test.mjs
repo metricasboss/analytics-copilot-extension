@@ -4,11 +4,17 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { linkTarget, summarizeAxTree } from "../extension/lib/snapshot.js";
+import { compactRuns, linkTarget, summarizeAxTree } from "../extension/lib/snapshot.js";
 import { mergeColors, selectVariables } from "../extension/lib/design.js";
 import { formatBrand, resolveBrand } from "../extension/lib/brand.js";
 import { formatImages, isOversized } from "../extension/lib/images.js";
 import { describeSelector } from "../extension/lib/components.js";
+import { formatStack, resolveStack } from "../extension/lib/stack.js";
+import { formatMenus } from "../extension/lib/menus.js";
+import { formatCopy } from "../extension/lib/copy.js";
+import { eventIcon, ICON_PATHS } from "../extension/lib/event-icons.js";
+import { EXPECTED } from "../extension/lib/journey.js";
+import { analyzeRecording, createRecording, formatJourney, parseGa4Hit, parsePageMessage, safeUrl } from "../extension/lib/journey.js";
 import { encodeNative, onJsonLines, onNative } from "../host/framing.mjs";
 
 const node = (nodeId, role, name, childIds = [], extra = {}) => ({
@@ -157,8 +163,156 @@ test("ponta a ponta: MCP -> socket -> host -> extensão falsa", async (t) => {
   for (let i = 0; i < 100 && !fs.existsSync(path.join(dir, "bridge.sock")); i++) await new Promise((r) => setTimeout(r, 50));
   assert.ok(fs.existsSync(path.join(dir, "bridge.sock")), `socket não subiu: ${hostErr}`);
 
-  assert.deepEqual((await rpc("tools/list")).result.tools.map((x) => x.name), ["page_snapshot", "extract_design"]);
+  assert.deepEqual((await rpc("tools/list")).result.tools.map((x) => x.name), ["journey_report", "detect_stack", "page_snapshot", "extract_design"]);
   const reply = await rpc("tools/call", { name: "extract_design" });
   assert.match(reply.result.content[0].text, /não confiável[\s\S]*ok:extract_design$/);
   assert.equal((await rpc("tools/call", { name: "Runtime.evaluate" })).error.code, -32602);
+});
+
+const card = (price) => {
+  const long = "Camiseta masculina básica de algodão ".repeat(6) + price;
+  return [
+    node("1", "RootWebArea", "", ["2"]),
+    node("2", "link", long, ["3", "4"], { parentId: "1", backendDOMNodeId: 5 }),
+    node("3", "StaticText", "Camiseta masculina básica de algodão", [], { parentId: "2" }),
+    node("4", "StaticText", price, [], { parentId: "2" }),
+  ];
+};
+
+test("snapshot: preço depois do corte do nome não some", () => {
+  assert.match(summarizeAxTree(card("R$ 79,99")), /R\$ 79,99/);
+});
+
+test("snapshot: preço que já está no nome mostrado não se repete; preços iguais de dois produtos ficam", () => {
+  const nodes = [node("1", "RootWebArea", "", ["2", "3"]),
+    node("2", "StaticText", "R$ 59,99", [], { parentId: "1" }), node("3", "StaticText", "R$ 59,99 no Pix hoje", [], { parentId: "1" })];
+  assert.equal(summarizeAxTree(nodes).match(/59,99/g).length, 2);
+});
+
+test("snapshot: tamanhos viram uma linha com ID e estado", () => {
+  const lines = ["PP", "P", "M", "G"].map((s, i) => `  [${i + 1}] button "${s}"${s === "M" ? " (disabled)" : ""}`);
+  assert.deepEqual(compactRuns([...lines, '  [9] button "Adicionar à sacola"']),
+    ["  button ×4: [1] PP · [2] P · [3] M (disabled) · [4] G", '  [9] button "Adicionar à sacola"']);
+  assert.equal(compactRuns(lines.slice(0, 3)).length, 3);
+});
+
+test("marca: neutro com um sinal só não vira cor principal; rótulo de link não vira nome", () => {
+  const brand = resolveBrand(signals({ logoColors: [["#FFFFFF", 4]], names: { jsonld: "Hering", siteName: "", appName: "", logoLabel: "Voltar para a Homepage", title: "" } }));
+  assert.equal(brand.colors.length, 0);
+  assert.deepEqual(brand.name.alternatives, []);
+});
+
+test("marca: logo visto na página vem antes do declarado", () => {
+  const brand = resolveBrand(signals({ declaredLogo: "https://a.com/preto.svg", logos: [{ kind: "imagem", url: "https://a.com/branco.svg", home: true, named: true }] }));
+  assert.deepEqual(brand.logos.map((l) => l.url), ["https://a.com/branco.svg", "https://a.com/preto.svg"]);
+});
+
+const stackSignals = (over = {}) => ({ url: "https://loja.com/", generator: "", addresses: [], globals: [], cookies: [], ids: [], ...over });
+
+test("stack: sinais de tipos diferentes dão confiança alta; cookie sozinho, baixa", () => {
+  const { found } = resolveStack(stackSignals({ globals: ["vtex"], addresses: ["https://loja.vtexassets.com/a.js"], cookies: ["_fbp"] }));
+  assert.deepEqual(found.map((f) => [f.name, f.confidence]), [["VTEX", "alta"], ["Meta Pixel", "baixa"]]);
+});
+
+test("stack: IDs vão para a ferramenta certa; sem sinal não inventa", () => {
+  const text = formatStack(resolveStack(stackSignals({ ids: ["GTM-ABC123", "G-XYZ98765", "AW-123456"] })));
+  assert.match(text, /Google Tag Manager \(GTM-ABC123\)/);
+  assert.match(text, /Google Analytics 4 \(G-XYZ98765\)/);
+  assert.match(text, /Google Ads \(AW-123456\)/);
+  assert.match(text, /Nenhuma das conhecidas/);
+  assert.ok(!/VTEX|Shopify/.test(text));
+});
+
+test("snapshot: título repetido dentro do link sai; o preço fica na linha do link", () => {
+  const nodes = [node("1", "RootWebArea", "", ["2"]), node("2", "link", "Pijamas A partir de R$79,99", ["3"], { parentId: "1", backendDOMNodeId: 4 }),
+    node("3", "heading", "A partir de R$79,99", [], { parentId: "2" })];
+  assert.equal(summarizeAxTree(nodes), '[4] link "Pijamas A partir de R$79,99"\n');
+});
+
+test("menus: hierarquia indentada e corte informado", () => {
+  const menus = [{ name: "Menu principal", items: [{ label: "Feminino", path: "/feminino", children: [{ label: "Vestidos", path: "/feminino/vestidos", children: [] }] }] }];
+  const text = formatMenus({ menus, cut: false });
+  assert.match(text, /- Feminino -> \/feminino\n  - Vestidos -> \/feminino\/vestidos/);
+  assert.match(formatMenus({ menus, cut: false }, 2), /CORTADO: 1 linhas/);
+});
+
+test("copy: ausências são ditas e o total aparece quando há corte", () => {
+  const ctas = Array.from({ length: 3 }, (_, i) => ({ text: `Comprar ${i}`, kind: "principal", count: 1, firstFold: false, destination: "", where: "x" }));
+  const text = formatCopy({ title: "t", description: "", h1: [], sections: [], sectionsTotal: 0, ctas, ctasTotal: 3, triggers: [] }, { maxCtas: 2 });
+  assert.match(text, /2 de 3/);
+  assert.match(text, /Meta description: ausente[\s\S]*H1 \(0\): ausente/);
+});
+
+test("jornada: URL sem query, sem e-mail nem número de pedido", () => {
+  assert.equal(safeUrl("https://l.com/pedido/123456789/ana%40x.com?t=1#a"), "https://l.com/pedido/[página]/[página]");
+  assert.equal(safeUrl("https://l.com/tenis-azul-ab12/p?sku=9"), "https://l.com/[página]/p");
+  assert.equal(safeUrl("https://l.com/checkout/#/payment"), "https://l.com/checkout/#/payment");
+  assert.equal(safeUrl("https://l.com/checkout/#/orderPlaced/v123-01/a@b.com"), "https://l.com/checkout/#/orderPlaced/[página]/[página]");
+});
+
+test("jornada: envio em lote ao GA4 vira eventos, sem valores", () => {
+  const hits = parseGa4Hit("https://www.google-analytics.com/g/collect?v=2&tid=G-ABC1234&cid=999.888",
+    "en=view_item&cu=BRL&epn.value=79.9&pr1=idSKU1~nmCamiseta~pr79.9\nen=add_to_cart&ep.transaction_id=PEDIDO-SECRETO");
+  assert.deepEqual(hits.map((h) => h.name), ["view_item", "add_to_cart"]);
+  assert.deepEqual([hits[0].items, hits[0].itemFields, hits[0].currency], [1, ["item_id", "item_name"], "BRL"]);
+  assert.ok(!JSON.stringify(hits).match(/79\.9|SECRETO|Camiseta|999\.888/));
+  assert.deepEqual(parseGa4Hit("https://x.com/outra?tid=G-ABC1234&en=x"), []);
+});
+
+test("jornada: mensagem da página é revalidada", () => {
+  const event = parsePageMessage(JSON.stringify({ name: "ana@example.com", source: "dataLayer", params: { "12345678901": "string", value: "79,90" }, currency: "dinheiro", url: "javascript:1" }));
+  assert.deepEqual([event.name, event.params, event.currency, event.url], ["[nome omitido]", { "[nome omitido]": "string", value: "?" }, "", ""]);
+  assert.equal(parsePageMessage("não é json"), null);
+});
+
+test("jornada: plano aponta lacuna, falta de parâmetro e repetição; não visto não vira erro", () => {
+  const rec = createRecording(() => 1);
+  rec.addPage("https://l.com/p");
+  const ev = (name, source, params, extra = {}) => ({ name, source, params, items: "items" in params ? 1 : null, itemFields: ["item_id"], currency: "", ...extra });
+  rec.add(ev("add_to_cart", "dataLayer", { items: "array", value: "number" }));
+  rec.add(ev("add_to_cart", "dataLayer", { items: "array", value: "number" }));
+  rec.add(ev("view_item", "dataLayer", { items: "array" }));
+  rec.add(ev("view_item", "ga4", { items: "array" }, { tid: "G-ABC1234" }));
+  const row = Object.fromEntries(analyzeRecording(rec).rows.map((r) => [r.name, r]));
+  assert.equal(row.view_item.status, "visto nos dois");
+  assert.equal(row.add_to_cart.status, "no dataLayer; envio ao GA4 não visto");
+  assert.match(row.add_to_cart.notes.join(" "), /falta: currency.*2× na mesma página/);
+  assert.deepEqual([row.purchase.status, row.purchase.notes], ["não visto", []]);
+  assert.match(formatJourney(rec), /não prova que o evento falta/);
+  assert.match(formatJourney(null), /Nenhuma jornada/);
+});
+
+test("jornada longa: todas as páginas aparecem, repetições se juntam e o checkout não some", () => {
+  let clock = 0;
+  const rec = createRecording(() => (clock += 10));
+  const ev = (name, extra = {}) => ({ name, source: "dataLayer", params: {}, items: null, itemFields: [], currency: "", via: "push", ...extra });
+  for (let p = 1; p <= 9; p++) {
+    rec.addPage(`https://l.com/x${p}/p`);
+    for (let i = 0; i < 40; i++) rec.add(ev(`ruido_${i}`));
+    for (let i = 0; i < 18; i++) rec.add(ev("sendFinalBatch"));
+  }
+  rec.addPage("https://l.com/checkout/#/payment");
+  for (let i = 0; i < 30; i++) rec.add(ev(`ruido_${i}`));
+  rec.add(ev("add_payment_info"));
+  const text = formatJourney(rec);
+  assert.equal(text.match(/^### \d+\./gm).length, 10);
+  assert.match(text, /\d+ linha\(s\) omitida\(s\) nesta página/);
+  assert.match(text.split("### 10.")[1].split("## Plano")[0], /add_payment_info \[no push, \+\d+ ms\]/);
+  assert.match(text, /### 1\.[\s\S]*?omitid[\s\S]*?### 2\./);
+  assert.ok(text.length < 14000, `relatório grande demais: ${text.length}`);
+});
+
+test("jornada: repetição em sequência vira ×N", () => {
+  const rec = createRecording(() => 1);
+  rec.addPage("https://l.com/");
+  for (let i = 0; i < 18; i++) rec.add({ name: "sendFinalBatch", source: "dataLayer", params: {}, items: null, itemFields: [], currency: "" });
+  assert.match(formatJourney(rec), /- dataLayer: sendFinalBatch ×18/);
+});
+
+test("ícone por evento: todos os do GA4 têm o seu; os da loja caem pelo nome; resto é genérico", () => {
+  for (const [name] of EXPECTED) assert.equal(eventIcon(name).from, "ga4", name);
+  assert.deepEqual(["varify", "abtest_broker_init", "beonly_view_promotion", "cartLoaded", "javascript_error", "trinioUserData", "xpto"].map((n) => eventIcon(n).icon),
+    ["flask", "flask", "megaphone", "cart", "bug", "user", "bolt"]);
+  assert.equal(eventIcon("__proto__").icon, "bolt");
+  for (const name of [...EXPECTED.map(([n]) => n), "page_view", "xpto"]) assert.ok(ICON_PATHS[eventIcon(name).icon]);
 });

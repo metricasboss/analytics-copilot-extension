@@ -35,7 +35,11 @@ export function collectComponents() {
 
   // Seletor sugerido para GTM: prefere o que não muda a cada build.
   const quote = (v) => `"${v.replace(/["\\]/g, "\\$&")}"`;
-  const generated = (v) => /\d{3,}|^[:_]|[a-f0-9]{6,}|^(radix|headlessui|react-aria)/i.test(v);
+  const generated = (v) =>
+    /\d{3,}|^[:_]|[a-f0-9]{6,}|^(radix|headlessui|react-aria)/i.test(v) ||
+    /_[\w-]+__(?=[\w-]*[A-Z0-9])[\w-]{4,8}$/.test(v) || // CSS Modules: styles_header__lseNO
+    /^(sc|css|jsx|emotion)-[\w-]{4,}$/.test(v);
+  const state = /^(is|has|was)-|^(active|open|closed|selected|current|visible|hidden|show|shown|in|out|loaded|loading|disabled|enabled|on|off)$/;
   const utility = /^(-|!|\[)|[:[\]/.()]|^(flex|grid|block|inline|hidden|relative|absolute|fixed|sticky|group|peer|container|border|rounded|shadow|truncate|antialiased|isolate|uppercase|italic|underline|static|table|contents|sr-only)$|^(inline|inset|whitespace|select|pointer|scroll|snap|p|m|w|h|min|max|gap|text|bg|border|rounded|shadow|font|items|justify|space|top|left|right|bottom|z|col|row|overflow|opacity|transition|duration|ease|leading|tracking|px|py|pt|pb|pl|pr|mx|my|mt|mb|ml|mr|size|shrink|grow|order|self|object|cursor|ring|outline|fill|stroke|animate|translate|scale|rotate|backdrop|line|aspect|divide|from|via|to)-/;
   const selectorOf = (el) => {
     for (const attr of ["data-testid", "data-test", "data-component", "data-slot", "data-gtm"]) {
@@ -43,7 +47,7 @@ export function collectComponents() {
       if (value) return { css: `[${attr}=${quote(value)}]`, basis: attr };
     }
     if (el.id && !generated(el.id)) return { css: `#${CSS.escape(el.id)}`, basis: "id" };
-    const classes = [...el.classList].filter((c) => !utility.test(c) && !generated(c)).slice(0, 2);
+    const classes = [...el.classList].filter((c) => !utility.test(c) && !generated(c) && !state.test(c)).slice(0, 2);
     const tag = el.tagName.toLowerCase();
     if (classes.length) return { css: tag + classes.map((c) => "." + CSS.escape(c)).join(""), basis: "classe" };
     return null;
@@ -67,6 +71,11 @@ export function collectComponents() {
   };
 
   const components = [];
+  // Posição da primeira ocorrência, em coordenadas da página, para o recorte.
+  const rectOf = (el) => {
+    const r = el.getBoundingClientRect();
+    return { x: Math.max(0, r.x + scrollX), y: Math.max(0, r.y + scrollY), width: r.width, height: r.height };
+  };
 
   // 1. Semânticos
   const semantic = [
@@ -83,7 +92,7 @@ export function collectComponents() {
     const first = items[0];
     const fields = name === "Formulário" ? first.querySelectorAll("input:not([type=hidden]), select, textarea").length : 0;
     components.push({
-      kind: "semântico", name, count: items.length, anatomy: anatomy(first), style: style(first),
+      kind: "semântico", name, count: items.length, rect: rectOf(first), anatomy: anatomy(first), style: style(first),
       size: `${Math.round(first.getBoundingClientRect().width)}×${Math.round(first.getBoundingClientRect().height)}`,
       example: oneLine(first.querySelector("h1,h2,h3,h4,legend")?.textContent), fields,
       selector: withMatches(selectorOf(first)),
@@ -129,7 +138,7 @@ export function collectComponents() {
   for (const { items, parts } of [...groups.values()].sort((a, b) => b.items.length - a.items.length).slice(0, 15)) {
     const first = items[0], r = first.getBoundingClientRect();
     components.push({
-      kind: "repetido", name: nameFor(parts, first), count: items.length, anatomy: parts, style: style(first),
+      kind: "repetido", name: nameFor(parts, first), count: items.length, rect: rectOf(first), anatomy: parts, style: style(first),
       size: `${Math.round(r.width)}×${Math.round(r.height)}`,
       example: oneLine(first.querySelector("h1,h2,h3,h4,h5,h6,strong,p")?.textContent), fields: 0,
       selector: withMatches(selectorOf(first)),

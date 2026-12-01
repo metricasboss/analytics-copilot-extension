@@ -73,9 +73,15 @@ Já saem do `extract_design` (heurística, sem modelo):
 - **Imagens:** endereço sem query, tamanho, `alt`, primeira dobra. Nada é
   baixado.
 
-Pendente: o artifact não carrega nada remoto, então não há miniaturas.
-Mostrá-las exige copiar os arquivos para a máquina (com aviso de direito de uso)
-ou liberar carga remota. **A decidir.**
+**Decidido em 2026-12-01: o artifact mostra as imagens e as logos**, a partir
+de cópias locais. Nada é carregado do site ao abrir o artifact.
+
+- Origem preferida: o recurso que a aba já carregou (CDP
+  `Page.getResourceContent`), sem pedido novo ao site. **Não testado.**
+- Limites de tipo, tamanho e quantidade. SVG é exibido como imagem, nunca
+  inserido como HTML.
+- Fotos podem ter pessoas, e imagens e logos têm dono: remover uma imagem a
+  tira do contexto e da publicação, e publicar avisa antes.
 
 ## Edição
 
@@ -109,6 +115,90 @@ Botão "Editar" no painel; cada campo mostra o estado (detectado, editado,
 confirmado) e a evidência. "Salvar" cria uma versão com `author: "user"`. A tela
 chama o mesmo aplicador de operações do MCP: uma regra só para os dois.
 Conflito: salvar sobre uma versão que não é mais a atual é recusado.
+
+## Contexto da IA
+
+Aba que mostra **exatamente o texto que o modelo recebe**, com estimativa de
+tokens.
+
+- Liga e desliga bloco (marca, stack, estilos, componentes, imagens) e remove
+  item. A pessoa pode acrescentar anotação.
+- São operações em `edits` (`exclude`, `include`, `note`). A captura não muda.
+- `read_artifact` e o resumo pós-extração respeitam as exclusões. A primeira
+  resposta de `extract_design` vem antes de qualquer edição: tirar algo depois
+  **não apaga** o que o modelo já recebeu naquela conversa. A tela precisa
+  dizer isso, ou a extração deve devolver só o id até a pessoa revisar.
+  **A decidir.**
+- O aviso de dado não confiável não pode ser removido. Anotação da pessoa vai
+  em seção separada.
+
+## Jornada × GA4
+
+A gravação mostra o que o navegador viu; o GA4 mostra o que a propriedade
+recebeu (inclui envio pelo servidor). O app **pré-verifica** e a pessoa
+**confirma**. Nada vira "ok" sozinho.
+
+- **Vínculo:** uma vez por empresa. Propor a propriedade cujo fluxo tem o ID de
+  medição visto na página; a pessoa confirma ou troca. Sem acesso, a jornada
+  continua e a conferência fica indisponível.
+- **Consulta:** só leitura, pelo conector GA4 do app, com datas explícitas,
+  filtrando pelo hostname, por nome de evento. Sem o dia corrente.
+- **Estados:** recebido; nome parecido (sugestão, nunca vínculo automático);
+  não encontrado no período; não consultado (erro, limite ou sem acesso), que
+  **não** conta como ausente; confirmado pela pessoa.
+- **Significado:** a propriedade recebeu eventos com esse nome no período. Não
+  prova que o evento da sessão gravada chegou, nem parâmetros e valores.
+  Contagens podem incluir outras origens e sofrer amostragem ou limiares.
+- Confirmação é uma operação em `edits` (`link`), com período, propriedade e
+  data; não se perde numa nova gravação.
+- **A confirmar na documentação oficial antes de implementar:** como mapear ID
+  de medição para propriedade (Admin API), o atraso de processamento, o uso do
+  relatório em tempo real e as cotas.
+
+## Jornada × Google Tag Manager
+
+Cadeia por evento: `dataLayer -> acionador -> tag -> GA4`. Pré-verifica e a
+pessoa confirma, como no GA4. Só leitura (escopo `tagmanager.readonly`).
+
+- Ler a **versão publicada** do contêiner que tem o ID visto na página.
+- Casar: acionador de evento personalizado (igual ou expressão regular) com o
+  nome do evento; tags que ele dispara; nome enviado pela tag; pausa e exceções.
+- Estados: caminho encontrado; nome diferente; sem acionador; tag pausada;
+  precisa conferir (variável, regex, exceção, HTML personalizado); não
+  consultado (sem acesso ou erro), que não conta como ausente.
+- "Caminho encontrado" é configuração, **não** prova de disparo.
+- Não cobre: condições de execução, consentimento, contêiner no servidor,
+  envio direto pelo código.
+
+### Mudanças necessárias no gmp-cli (lido na 1.3.0, não executado)
+
+1. `getLiveWorkspacePath` devolve o **Default Workspace**, que é rascunho e pode
+   ter mudança não publicada. Ler a versão publicada
+   (`accounts.containers.versions.live`) em um comando próprio.
+2. `triggers --format json` não imprime `customEventFilter`.
+3. Não há paginação nas listagens (`nextPageToken` não é tratado).
+4. Subir o pin em `tools/package.json` do app.
+
+Os nomes de tipos e campos da API do GTM precisam ser confirmados na
+documentação oficial antes de implementar.
+
+## Padrão visual (aprovado em 2026-12-01)
+
+Segue o `src-next/DESIGN.md` do app. As telas de referência no Figma são
+"2.8 · Jornada" e "2.10 · Jornada × GTM". A seção "Arquivo" não é referência.
+
+- Estilos de texto e variáveis de cor do tema; mínimo de 12 px.
+- Componentes do arquivo (abas, botões, pílulas, linhas de lista).
+- Um nível de borda: listas com divisores, sem card dentro de card.
+- Sem sombra própria. Cor só em dado e em status; não há cor de alerta no tema,
+  então "atenção" é neutro com texto.
+- **Exceção aos ícones:** ícone e logo só para **identificar dado** (tipo de
+  evento, ferramenta ou plataforma). Nada em títulos, abas, navegação ou botões
+  com texto. O ícone do evento vem de `extension/lib/event-icons.js`.
+- **Pendente:** registrar essa exceção na regra 4 do `DESIGN.md`, no mesmo PR da
+  implementação no app.
+- Conteúdo extraído (amostras de cor, tipografia, botões, recortes e logos) usa
+  os valores da página, não o tema.
 
 ## Pontos do app que mudam
 

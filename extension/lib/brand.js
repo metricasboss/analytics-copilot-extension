@@ -48,7 +48,9 @@ export function collectBrand() {
   const logoColors = new Map();
   for (const el of [...document.querySelectorAll("header img, header svg, nav img, nav svg, a img, a svg")].slice(0, 300)) {
     const r = el.getBoundingClientRect();
-    if (r.width < 16 || r.height < 12 || r.top + scrollY > 200) continue;
+    // No cabeçalho vale mesmo com a página rolada (cabeçalho fixo).
+    const inHeader = el.closest("header, [role=banner]");
+    if (r.width < 16 || r.height < 12 || (!inHeader && r.top + scrollY > 200)) continue;
     const link = el.closest("a");
     const label = oneLine(el.getAttribute("alt") || el.getAttribute("aria-label") || link?.getAttribute("aria-label"));
     const named = /logo|brand|marca/i.test(`${el.getAttribute("class")} ${el.id} ${el.getAttribute("src")} ${label} ${link?.className}`);
@@ -126,10 +128,16 @@ const isNeutral = (hex) => {
   return Math.max(...c) - Math.min(...c) <= 40;
 };
 
+const cleanLabel = (label) => {
+  const name = label.replace(/^logo(tipo)?\s+(da |do |de )?|\s*[—–|-]\s*(início|home|página inicial).*$/gi, "");
+  return /\b(voltar|ir para|acessar|go to|back to|home ?page|p[aá]gina inicial)\b/i.test(name) ? "" : name;
+};
+
 function resolveName({ names, host }) {
   const sources = [
     ["dados estruturados", names.jsonld, 4], ["og:site_name", names.siteName, 3], ["application-name", names.appName, 2],
-    ["rótulo do logo", names.logoLabel.replace(/^logo(tipo)?\s+(da |do |de )?|\s*[—–|-]\s*(início|home|página inicial).*$/gi, ""), 2],
+    // "Voltar para a Homepage" é a ação do link, não o nome da marca.
+    ["rótulo do logo", cleanLabel(names.logoLabel), 2],
     // Do título, só o trecho que bate com o domínio.
     ["título da página", names.title.split(/\s*[|—–:·]\s*|\s+-\s+/).find((p) => bare(p).length > 2 && bare(host).includes(bare(p))) ?? "", 2],
   ].filter(([, value]) => value);
@@ -165,6 +173,8 @@ function resolveColor({ declared, themeColor, logoColors, buttonColors }) {
   if (top) add(top[0], "botões", 3, `fundo de ${top[1]} ${top[1] === 1 ? "botão" : "botões"}`);
 
   return [...found.values()]
+    // Neutro com um sinal só (ex.: branco do desenho do logo) não é evidência.
+    .filter(({ color, sources }) => !isNeutral(color) || sources.has("variável") || sources.size > 1)
     .sort((a, b) => b.sources.size - a.sources.size || isNeutral(a.color) - isNeutral(b.color) || b.score - a.score)
     .slice(0, 3)
     .map(({ color, sources, evidence }) => ({
@@ -175,9 +185,10 @@ function resolveColor({ declared, themeColor, logoColors, buttonColors }) {
 
 export function resolveBrand(raw) {
   const page = [...raw.logos].sort((a, b) => b.home + b.named - (a.home + a.named));
+  // O que está na página vem primeiro: o declarado pode ser a versão de outro tema.
   const logos = [
-    ...(raw.declaredLogo ? [{ kind: "declarado nos dados estruturados", url: raw.declaredLogo }] : []),
     ...page.slice(0, 2),
+    ...(raw.declaredLogo && !page.some((l) => l.url === raw.declaredLogo) ? [{ kind: "declarado nos dados estruturados", url: raw.declaredLogo }] : []),
   ];
   return { name: resolveName(raw), colors: resolveColor(raw), logos, icons: raw.icons, roles: raw.roles };
 }

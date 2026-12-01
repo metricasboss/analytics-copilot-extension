@@ -209,7 +209,8 @@ export function formatDesign(d, brandSection = "") {
     const lines = selectVariables(d.variables);
     const shown = lines.reduce((sum, l) => sum + l.names.length, 0);
     out.push(``, `## Variáveis CSS (${shown} de ${d.variablesTotal})`);
-    out.push(`Uma linha por valor. "valor em uso" diz que a cor aparece na página, não que a variável é usada. De fora: ${d.variablesTotal - shown} (internas --tw-* e além das vagas por tipo).`);
+    const left = d.variablesTotal - shown;
+    out.push(`Uma linha por valor. "valor em uso" diz que a cor aparece na página, não que a variável é usada.${left ? ` De fora: ${left} (internas --tw-* e além das vagas por tipo).` : ""}`);
     out.push(...lines.map((l) => {
       const names = l.names.slice(0, 4).join(", ") + (l.names.length > 4 ? ` +${l.names.length - 4}` : "");
       return `- ${names}: ${l.value}${l.used ? " (valor em uso)" : ""}`;
