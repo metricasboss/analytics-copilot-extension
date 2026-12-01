@@ -108,6 +108,27 @@ function render(state) {
       button("Compartilhar aba", "eye", () => send("share")),
     );
   }
+  // Quem abre o popup em outra aba precisa saber que ela NÃO está compartilhada.
+  if (state.otherTab) {
+    const recording = state.saved?.running;
+    return root.replaceChildren(
+      el("span", "pill", icon("pulse"), recording ? "Gravando em outra aba" : "Compartilhando outra aba"),
+      el("h1", "", icon("shield"), "Esta aba não está compartilhada"),
+      el("p", "muted", recording ? "A gravação é da aba abaixo. O que você fizer aqui não entra na jornada." : "O agente lê a aba abaixo, não esta."),
+      pageCard(state.tab),
+      button("Ir para a aba compartilhada", "external", () => send("focus")),
+      ...(recording
+        ? [
+            el("p", "muted", "Para gravar nesta aba, termine a gravação atual antes."),
+            button("Terminar gravação", "check", () => send("finish"), "secondary"),
+          ]
+        : [
+            el("p", "note", icon("shield"), "Ao compartilhar esta aba, o agente passa a ler o texto dela, inclusive dados pessoais visíveis."),
+            button("Compartilhar esta aba no lugar", "eye", () => send("share"), "secondary"),
+          ]),
+      button("Parar de compartilhar", "stop", () => send("stop"), "ghost"),
+    );
+  }
   const rows = state.activity.map(({ command, at }) => {
     const [iconName, label] = LABELS[command] ?? ["page", command];
     return el("div", "row", icon(iconName), el("span", "", label), el("span", "", ago(at)));

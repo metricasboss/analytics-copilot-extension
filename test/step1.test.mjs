@@ -151,3 +151,19 @@ test("captura: JSON com protocolo, sem chaves que o filtro de PII mascara e sem 
   assert.ok(!JSON.stringify(journey).includes("secreto"));
   assert.throws(() => journeyCapture(null), /Nenhuma jornada/);
 });
+
+test("endereço público não se perde: canal com @ e número de produto", () => {
+  assert.equal(scrubPage("https://www.youtube.com/@metricasboss"), "https://www.youtube.com/@metricasboss");
+  assert.equal(scrubPage("https://www.amazon.com.br/dp/6556950963"), "https://www.amazon.com.br/dp/6556950963");
+  assert.equal(scrubPage("/livro/dp/9788550816500"), "/livro/dp/9788550816500");
+  assert.equal(scrubPage("/camiseta/p/1234567"), "/camiseta/p/1234567");
+  assert.equal(scrubAsset("https://c.com/img/logo@2x.png"), "https://c.com/img/logo@2x.png");
+});
+
+test("endereço: a exceção não abre brecha para e-mail, CPF, pedido ou área pessoal", () => {
+  for (const url of ["/u/ana@example.com", "/u/ana%40example.com", "/u/@ana@example.com", "/dp/12345678901", "/p/123.456.789-09",
+    "/account/dp/6556950963", "/pedido/p/1234567", "/checkout/p/1234567", "/rastreio/123456789", "/dp/x/123456789012345"]) {
+    assert.match(scrubPage(url), /\[página\]/, url);
+  }
+  assert.equal(scrubAsset("https://c.com/avatar/ana@example.com.png"), "https://c.com/avatar/[removido]");
+});

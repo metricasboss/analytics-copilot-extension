@@ -82,10 +82,30 @@ async function withOverlay(tabId, command, run) {
   }
 }
 
-async function badge(text, title) {
-  await chrome.action.setBadgeText({ text });
-  await chrome.action.setTitle({ title });
+// O selo é só da aba compartilhada: em outra aba, "REC" daria a entender que
+// ela está sendo gravada.
+const DEFAULT_TITLE = "Analytics Copilot";
+let marked = null; // { tabId, text, title }
+
+const paint = async ({ tabId, text, title }) => {
+  await chrome.action.setBadgeText({ text, tabId }).catch(() => {});
+  await chrome.action.setTitle({ title, tabId }).catch(() => {}); // a aba pode ter fechado
+};
+
+async function badge(tabId, text, title) {
+  if (marked && marked.tabId !== tabId) await paint({ tabId: marked.tabId, text: "", title: DEFAULT_TITLE });
+  if (tabId === null) {
+    marked = null;
+    return;
+  }
+  marked = text ? { tabId, text, title } : null;
+  await paint({ tabId, text, title });
 }
+
+// O Chrome zera o selo por aba quando ela navega: repintar.
+chrome.tabs.onUpdated.addListener((tabId) => {
+  if (marked?.tabId === tabId) paint(marked);
+});
 
 function connectHost() {
   if (ready) return ready;
@@ -134,19 +154,19 @@ function connectHost() {
       port = null;
       ready = null;
       reject(new Error(reason));
-      stopSharing(`Ponte caiu: ${reason}`);
+      stopSharing();
     });
   });
   return ready;
 }
 
-async function stopSharing(title = "Analytics Copilot") {
+async function stopSharing() {
   const tabId = sharedTabId;
   sharedTabId = null;
   activity = [];
   await recording?.stop();
   if (tabId !== null) await chrome.debugger.detach({ tabId }).catch(() => {});
-  await badge("", title);
+  await badge(null);
 }
 
 const describe = (tab) => ({
@@ -167,7 +187,9 @@ async function state() {
     : null;
   if (sharedTabId === null) return { connected: true, sharing: false, tab: describe(await activeTab()), saved };
   const tab = await chrome.tabs.get(sharedTabId).catch(() => null);
-  return { connected: true, sharing: true, tab: describe(tab), activity, saved };
+  const current = await activeTab();
+  const otherTab = current && current.id !== sharedTabId ? describe(current) : null;
+  return { connected: true, sharing: true, tab: describe(tab), otherTab, activity, saved };
 }
 
 const ACTIONS = {
@@ -178,7 +200,11 @@ const ACTIONS = {
     await stopSharing();
     await chrome.debugger.attach({ tabId: tab.id }, "1.3");
     sharedTabId = tab.id;
-    await badge("ON", "Aba compartilhada com o agente");
+    await badge(tab.id, "ON", "Aba compartilhada com o agente");
+    return state();
+  },
+  async focus() {
+    if (sharedTabId !== null) await chrome.tabs.update(sharedTabId, { active: true });
     return state();
   },
   async record() {
@@ -186,12 +212,12 @@ const ACTIONS = {
     await recording?.stop();
     const tab = await chrome.tabs.get(sharedTabId);
     await startRecording(cdp(sharedTabId), tab.url ?? "", (created) => (recording = created));
-    await badge("REC", "Gravando a jornada");
+    await badge(sharedTabId, "REC", "Gravando a jornada nesta aba");
     return state();
   },
   async finish() {
     await recording?.stop();
-    await badge("ON", "Aba compartilhada com o agente");
+    await badge(sharedTabId, "ON", "Aba compartilhada com o agente");
     return state();
   },
   async stop() {
@@ -216,6 +242,6 @@ chrome.debugger.onDetach.addListener((source) => {
     if (recording && !recording.stoppedAt) recording.stoppedAt = Date.now();
     sharedTabId = null;
     activity = [];
-    badge("", "Compartilhamento encerrado");
+    badge(null);
   }
 });
