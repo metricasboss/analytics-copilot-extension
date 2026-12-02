@@ -1,45 +1,76 @@
-# Analytics Copilot — Chrome Extension
+# Analytics Copilot Bridge
 
-Captures pages from your authenticated Chrome session and sends them to the
-Analytics Copilot desktop app, bypassing bot detection on sites that block
-automated browsers.
+Extensão do Chrome que lê **só a aba que você compartilhar** e exporta marca,
+design e jornada de compra em um formato bom para colar em uma IA. Opcionalmente,
+conecta ao [Analytics Copilot](https://analyticscopilot.com.br/) ou ao Claude Code
+no seu computador.
 
-## Install (Developer Mode)
+Feita para CRO e mensuração: menos tokens e uma leitura mais limpa do que colar
+a página inteira.
 
-1. Open Chrome and navigate to `chrome://extensions`.
-2. Toggle **Developer mode** on (top right).
-3. Click **Load unpacked**.
-4. Select this folder.
-5. The extension icon should appear in your toolbar. Pin it for easy access.
+## O que ela faz
 
-## Use
+1. Você abre um site e clica em **Compartilhar aba** no ícone da extensão.
+2. Depois escolhe:
+   - **Copiar design.md**: marca, cores, tipografia, botões, componentes, menus e
+     textos da página, em Markdown.
+   - **Gravar jornada** e **Copiar relatório da jornada**: etapas, eventos do
+     `dataLayer` e envios ao GA4, com um plano de mensuração de e-commerce. Só
+     nomes, campos e tipos de evento, sem os valores.
+   - **Baixar JSON**: marca, plataforma e jornada em um arquivo, **sem** os
+     textos da página.
+3. **Parar de compartilhar** quando terminar.
 
-1. Open Analytics Copilot. The extension popup should show "✓ Copilot conectado".
-2. In a chat with A/B test mode, when Claude asks for a page capture:
-   - Open the page in Chrome (the regular tab — your authenticated session).
-   - Click the Analytics Copilot extension icon.
-   - The page (screenshot + HTML) is sent to the chat automatically.
-3. For variant previews, Claude will ask you to click the icon again after
-   it generates the variant code. The extension applies the code and sends
-   back the result.
+A extensão só lê. Ela não clica, não digita e não altera a página.
 
-## Troubleshooting
+## Privacidade
 
-- **Popup says "Copilot não está rodando"**: open the desktop app first.
-- **No capture appears in chat**: check `chrome://extensions` for errors and
-  reload the extension.
+- Só lê a aba que você compartilhar, e só depois do seu clique.
+- Não faz nenhuma chamada de rede, não guarda nada no computador e não tem
+  analytics. A jornada fica na memória e some quando o Chrome encerra a extensão.
+- Endereços saem sem a parte depois do `?`, e e-mails, CPFs e números longos são
+  mascarados.
+- O `design.md` inclui o texto visível da página, como títulos, botões e menus.
+  Confira antes de colar em uma IA.
 
-## How It Works
+Política completa: [PRIVACY.md](PRIVACY.md).
 
-When you click the extension icon:
-1. Captures a screenshot of the active tab (`chrome.tabs.captureVisibleTab`)
-2. Extracts the rendered HTML (`chrome.scripting.executeScript`)
-3. POSTs both to `http://localhost:9876/capture`
-4. If the response contains a pending JS script (queued by Claude for variant
-   preview), executes it on the page and captures again
+## Ponte opcional
 
-The extension only talks to localhost — nothing leaves your machine.
+Sem a ponte, copiar e baixar já funcionam. A ponte deixa o **Analytics Copilot**
+ou o **Claude Code** pedirem a leitura da aba compartilhada diretamente, pelo
+protocolo MCP. Ela é um recurso avançado e, hoje, **só macOS**.
 
-## License
+1. Instale a extensão e copie o ID dela em `chrome://extensions`.
+2. Neste repositório, rode:
+   ```
+   node host/install.mjs <ID da extensão>
+   ```
+3. Recarregue a extensão. O popup passa a mostrar "Ponte com o app: conectada".
+4. No Claude Code, registre o servidor MCP:
+   ```
+   claude mcp add copilot-bridge -- node /caminho/para/host/mcp-server.mjs
+   ```
+
+O host aceita **um pedido por vez** e só conversa com processos do seu usuário,
+mas **não autentica** quem fala com ele. Outro programa rodando como você poderia
+pedir a leitura da aba compartilhada. Use a ponte apenas com a aba que você quer
+mesmo compartilhar.
+
+## Desenvolvimento
+
+```
+node --test --test-force-exit test/*.test.mjs            # testes unitários
+node --test --test-force-exit test/browser/*.browser.mjs # testes no Chrome (páginas locais)
+node scripts/package-extension.mjs                       # confere e monta o zip em dist/
+```
+
+Os testes de navegador usam só páginas locais com dados falsos. Para ver a leitura
+em um site real, à mão: `node test/live/site.mjs https://exemplo.com.br`.
+
+Para testar no Chrome: `chrome://extensions` → **Modo do desenvolvedor** →
+**Carregar sem compactação** → pasta `extension/`.
+
+## Licença
 
 MIT

@@ -9,9 +9,17 @@ const ICONS = {
   palette: "M12 3a9 9 0 1 0 0 18c2 0 1-3 2-4s7 1 7-5c0-5-4-9-9-9z M7.500 11h.1 M11 7.500h.1 M16 9h.1",
   refresh: "M20 12a8 8 0 1 1-2.500-6 M20 3v4h-4",
   external: "M14 4h6v6 M20 4l-9 9 M18 14v6H4V6h6",
+  copy: "M8 8h11v13H8z M5 16V3h11",
+  download: "M12 4v11 M7 11l5 5 5-5 M5 20h14",
 };
 const LABELS = { capture_overview: ["page", "Capturou a visão geral"], capture_journey: ["pulse", "Capturou a jornada"], journey_report: ["pulse", "Leu a jornada"], detect_stack: ["page", "Identificou a plataforma"], page_snapshot: ["eye", "Leu a página"], extract_design: ["palette", "Extraiu o design"] };
 const root = document.getElementById("root");
+const HELP_URL = "https://github.com/metricasboss/analytics-copilot-extension#ponte-opcional";
+
+// Aviso da última exportação e, se o navegador recusou copiar sozinho, o texto
+// pronto para um clique. Limpos assim que a pessoa faz outra coisa.
+let notice = null;
+let pending = null;
 
 function el(tag, className, ...children) {
   const node = document.createElement(tag);
@@ -89,23 +97,15 @@ function render(state) {
       button("Tentar de novo", "refresh", () => send("state")),
     );
   }
-  if (!state.connected) {
-    return root.replaceChildren(
-      el("h1", "", icon("plug"), "Falta conectar ao app"),
-      el("p", "muted", "Abra o Analytics Copilot. Depois, tente de novo."),
-      el("p", "muted", `Detalhe: ${state.reason}`),
-      button("Tentar de novo", "refresh", () => send("state")),
-      button("Ainda não tenho o app", "external", () => chrome.tabs.create({ url: "https://analyticscopilot.com.br/" }), "ghost"),
-    );
-  }
   if (!state.sharing) {
     return root.replaceChildren(
-      el("span", "pill ok", icon("check"), "Conectada"),
+      ...(state.bridge ? [el("span", "pill ok", icon("check"), "Ponte conectada")] : []),
       el("h1", "", icon("eye"), "Compartilhar esta aba?"),
       pageCard(state.tab),
       ...(state.saved ? [savedNote(state.saved)] : []),
-      el("p", "note", icon("shield"), "O agente vai poder ler o texto, os botões e o estilo desta página, inclusive dados pessoais visíveis. Ele não clica nem digita."),
+      el("p", "note", icon("shield"), `${state.bridge ? "A extensão e o agente conectado passam a ler" : "A extensão passa a ler"} o texto, os botões e o estilo desta página, inclusive dados pessoais visíveis. Ela não clica nem digita.`),
       button("Compartilhar aba", "eye", () => send("share")),
+      bridgeNote(state),
     );
   }
   // Quem abre o popup em outra aba precisa saber que ela NÃO está compartilhada.
@@ -114,7 +114,7 @@ function render(state) {
     return root.replaceChildren(
       el("span", "pill", icon("pulse"), recording ? "Gravando em outra aba" : "Compartilhando outra aba"),
       el("h1", "", icon("shield"), "Esta aba não está compartilhada"),
-      el("p", "muted", recording ? "A gravação é da aba abaixo. O que você fizer aqui não entra na jornada." : "O agente lê a aba abaixo, não esta."),
+      el("p", "muted", recording ? "A gravação é da aba abaixo. O que você fizer aqui não entra na jornada." : "A extensão lê a aba abaixo, não esta."),
       pageCard(state.tab),
       button("Ir para a aba compartilhada", "external", () => send("focus")),
       ...(recording
@@ -123,7 +123,7 @@ function render(state) {
             button("Terminar gravação", "check", () => send("finish"), "secondary"),
           ]
         : [
-            el("p", "note", icon("shield"), "Ao compartilhar esta aba, o agente passa a ler o texto dela, inclusive dados pessoais visíveis."),
+            el("p", "note", icon("shield"), "Ao compartilhar esta aba, a extensão passa a ler o texto dela, inclusive dados pessoais visíveis."),
             button("Compartilhar esta aba no lugar", "eye", () => send("share"), "secondary"),
           ]),
       button("Parar de compartilhar", "stop", () => send("stop"), "ghost"),
@@ -136,15 +136,90 @@ function render(state) {
   if (!rows.length) rows.push(el("div", "muted", "O agente ainda não leu a página."));
   root.replaceChildren(
     el("span", "pill", icon("pulse"), "Compartilhando"),
-    el("h1", "", icon("pulse"), "O agente pode ler esta aba"),
+    el("h1", "", icon("pulse"), state.bridge ? "O agente pode ler esta aba" : "Esta aba está compartilhada"),
     pageCard(state.tab),
-    el("div", "card", ...rows),
+    ...exportControls(state),
+    ...(state.bridge ? [el("div", "card", ...rows)] : []),
     ...journeyControls(state),
     button("Parar de compartilhar", "stop", () => send("stop"), "secondary"),
+    bridgeNote(state),
   );
 }
 
+// Sem a ponte, a extensão exporta à mão: copiar ou baixar, nada sai do computador.
+function exportControls({ saved }) {
+  const controls = [
+    button("Copiar design.md", "copy", () => doExport("design")),
+    ...(saved && !saved.running ? [button("Copiar relatório da jornada", "copy", () => doExport("journey"), "secondary")] : []),
+    button("Baixar JSON", "download", () => doExport("json"), "secondary"),
+    el("p", "note", icon("shield"), "O design.md inclui o texto visível da página (títulos, botões, menus). Confira antes de colar em uma IA. O JSON traz só marca, plataforma e jornada, sem esses textos."),
+  ];
+  if (pending) {
+    controls.unshift(
+      el("div", "card", el("div", "", el("p", "title", `${pending.label} pronto`), el("p", "muted", "O navegador não deixou copiar sozinho. Clique para copiar."))),
+      button("Copiar", "copy", () => copyPending()),
+    );
+  }
+  if (notice) controls.unshift(el("p", notice.error ? "note" : "note ok", icon(notice.error ? "shield" : "check"), notice.text));
+  return controls;
+}
+
+function bridgeNote({ bridge }) {
+  if (bridge) return el("p", "muted", "Ponte com o app ou o Claude Code: conectada.");
+  return el("div", "bridge",
+    el("p", "muted", "Ponte com o app ou o Claude Code: não instalada. É opcional: copiar e baixar funcionam sem ela."),
+    button("Como conectar", "external", () => chrome.tabs.create({ url: HELP_URL }), "ghost"),
+  );
+}
+
+function download(name, text, type) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.download = name;
+  link.click();
+}
+
+async function copyPending() {
+  const { text, label } = pending;
+  try {
+    await navigator.clipboard.writeText(text);
+    pending = null;
+    notice = { text: `${label} copiado.` };
+  } catch {
+    notice = { error: true, text: "Não consegui copiar. Use Baixar JSON ou tente de novo." };
+  }
+  await refresh();
+}
+
+const LABEL = { design: "design.md", journey: "Relatório da jornada" };
+
+async function doExport(kind) {
+  notice = null;
+  pending = null;
+  const reply = (await chrome.runtime.sendMessage({ type: "export", kind }).catch((e) => ({ error: String(e.message ?? e) }))) ?? { error: "A extensão não respondeu." };
+  if (reply.error) notice = { error: true, text: reply.error };
+  else if (kind === "json") {
+    download(reply.export.filename, reply.export.text, "application/json");
+    notice = { text: `Arquivo baixado: ${reply.export.filename}` };
+  } else {
+    pending = { label: LABEL[kind], text: reply.export.text };
+    await copyPending();
+    return;
+  }
+  await refresh();
+}
+
+async function refresh() {
+  try {
+    render((await chrome.runtime.sendMessage({ type: "state" })) ?? { error: "A extensão não respondeu." });
+  } catch (e) {
+    render({ error: String(e.message ?? e) });
+  }
+}
+
 async function send(type) {
+  notice = null;
+  pending = null;
   try {
     render((await chrome.runtime.sendMessage({ type })) ?? { error: "A extensão não respondeu." });
   } catch (e) {

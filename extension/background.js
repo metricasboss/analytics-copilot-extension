@@ -8,6 +8,7 @@ import { collectCopy, formatCopy } from "./lib/copy.js";
 import { formatJourney, startRecording } from "./lib/journey.js";
 import { scrub, scrubPage } from "./lib/url.js";
 import { assetsCapture, journeyCapture, overviewCapture } from "./lib/capture.js";
+import { exportJson } from "./lib/export.js";
 import { captureAssets } from "./lib/assets.js";
 import { collectBrand, formatBrand, resolveBrand } from "./lib/brand.js";
 import { collectImages, formatImages } from "./lib/images.js";
@@ -165,8 +166,8 @@ function connectHost() {
       clearTimeout(timer);
       port = null;
       ready = null;
+      // A ponte é opcional: perdê-la não desfaz o compartilhamento da aba.
       reject(new Error(reason));
-      stopSharing();
     });
   });
   return ready;
@@ -188,32 +189,53 @@ const describe = (tab) => ({
 
 const activeTab = async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
 
-async function state() {
+// A ponte (app ou Claude Code) é opcional: sem ela a extensão exporta à mão.
+async function bridgeState() {
   try {
     await connectHost();
+    return { bridge: true };
   } catch (e) {
-    return { connected: false, reason: e.message };
+    return { bridge: false, bridgeReason: String(e.message ?? e) };
   }
+}
+
+async function state() {
+  const { bridge, bridgeReason } = await bridgeState();
   const saved = recording
     ? { pages: recording.pages.length, events: recording.events.length, running: !recording.stoppedAt }
     : null;
-  if (sharedTabId === null) return { connected: true, sharing: false, tab: describe(await activeTab()), saved };
+  if (sharedTabId === null) return { bridge, bridgeReason, sharing: false, tab: describe(await activeTab()), saved };
   const tab = await chrome.tabs.get(sharedTabId).catch(() => null);
   const current = await activeTab();
   const otherTab = current && current.id !== sharedTabId ? describe(current) : null;
-  return { connected: true, sharing: true, tab: describe(tab), otherTab, activity, saved };
+  return { bridge, bridgeReason, sharing: true, tab: describe(tab), otherTab, activity, saved };
 }
 
 const ACTIONS = {
   state,
   async share() {
-    await connectHost();
     const tab = await activeTab();
     await stopSharing();
     await chrome.debugger.attach({ tabId: tab.id }, "1.3");
     sharedTabId = tab.id;
-    await badge(tab.id, "ON", "Aba compartilhada com o agente");
+    await badge(tab.id, "ON", "Aba compartilhada");
     return state();
+  },
+  // Exportação manual: o texto volta ao popup, que copia ou baixa. Nada sai da extensão.
+  async export({ kind }) {
+    if (!["design", "journey", "json"].includes(kind)) throw new Error("Tipo de exportação desconhecido.");
+    if (kind === "journey") {
+      if (!recording) throw new Error("Nenhuma jornada gravada. Grave uma jornada antes de exportar.");
+      return { export: { kind, text: formatJourney(recording) } };
+    }
+    if (sharedTabId === null) throw new Error("Compartilhe uma aba antes de exportar.");
+    const tabId = sharedTabId;
+    if (kind === "design") {
+      const text = await withOverlay(tabId, "extract_design", () => COMMANDS.extract_design(tabId));
+      return { export: { kind, text } };
+    }
+    const overview = await withOverlay(tabId, "capture_overview", () => COMMANDS.capture_overview(tabId));
+    return { export: { kind, ...exportJson(overview, recording ? journeyCapture(recording) : null) } };
   },
   async focus() {
     if (sharedTabId !== null) await chrome.tabs.update(sharedTabId, { active: true });
@@ -229,7 +251,7 @@ const ACTIONS = {
   },
   async finish() {
     await recording?.stop();
-    await badge(sharedTabId, "ON", "Aba compartilhada com o agente");
+    await badge(sharedTabId, "ON", "Aba compartilhada");
     return state();
   },
   async stop() {
@@ -241,7 +263,8 @@ const ACTIONS = {
 // Só o popup desta extensão manda mensagens (não há externally_connectable).
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id || !Object.hasOwn(ACTIONS, message?.type)) return false;
-  ACTIONS[message.type]().then(reply, (e) => reply({ error: String(e.message ?? e) }));
+  // Tipos de exportação só entram por "export": o tipo da mensagem nunca é um comando livre.
+  ACTIONS[message.type](message).then(reply, (e) => reply({ error: String(e.message ?? e) }));
   return true;
 });
 
