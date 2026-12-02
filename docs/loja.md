@@ -45,9 +45,17 @@ Não. Todo o código está no pacote. Não há `eval`, scripts remotos nem `impo
 Produtividade (ou Ferramentas para desenvolvedores).
 
 ## Imagens
-- Ícone 128×128: `store/assets/icon-128.png` (a conferir o desenho final).
-- Capturas de tela 1280×800, de ponta a ponta, sem moldura: **a refazer com o popup real** (as atuais em `store/assets/` são montagens).
-- Tile pequeno 440×280, opcional: `store/assets/promo-440x280.jpg`, **a refazer**.
+Geradas com o popup real e a saída real dos coletores, sobre uma loja fictícia (`SHOTS_OUT=<pasta> node --test --test-force-exit test/live/store-shots.mjs`).
+
+- Capturas de tela, 1280×800, sem moldura, em `store/assets/`:
+  1. `loja-1-compartilhar.jpg`: você escolhe a aba, só ela é lida
+  2. `loja-2-design.jpg`: copiar o design.md
+  3. `loja-3-jornada.jpg`: gravar a jornada de compra
+  4. `loja-4-json.jpg`: baixar tudo em JSON
+  5. `loja-5-privacidade.jpg`: privacidade
+- Tile pequeno 440×280 (opcional): `store/assets/loja-promo-440x280.jpg`.
+- Ícone 128×128: `store/assets/icon-128.png`.
+- Os arquivos `screenshot-*.jpg` e `promo-440x280.jpg` são montagens da versão anterior e **não devem ser enviados**.
 
 ## Antes de enviar
 1. Conta de desenvolvedor com verificação em duas etapas e taxa de cadastro.
