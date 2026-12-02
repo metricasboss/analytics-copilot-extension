@@ -1,0 +1,88 @@
+# Publica uma NOVA VERSÃO de uma extensão que já existe na Chrome Web Store.
+# Só roda quando alguém aciona à mão; nunca a cada commit. Veja docs/publicar.md.
+#
+# 1) empacotar: testes, conferência da versão e zip (sempre roda, não envia nada).
+# 2) publicar: só com "enviar" marcado. Fica parado esperando a aprovação do ambiente
+#    "chrome-web-store" (configure revisores obrigatórios). Envia o zip e deixa a versão
+#    em publicação em estágios: depois de aprovada pela loja, quem libera é uma pessoa.
+name: publicar-na-loja
+
+on:
+  workflow_dispatch:
+    inputs:
+      enviar:
+        description: "Enviar à Chrome Web Store (publicação em estágios)? Desmarcado, só monta o zip."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar-na-loja
+  cancel-in-progress: false
+
+jobs:
+  empacotar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # as tags vX.Y.Z dizem qual foi o último lançamento
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Testes
+        run: node --test --test-timeout=20000 --test-force-exit test/*.test.mjs
+      - name: Testes no navegador
+        run: node --test --test-force-exit test/browser/*.browser.mjs
+      - name: A versão pode ser lançada?
+        run: node scripts/release-check.mjs
+      - name: Conferir e montar o pacote
+        run: node scripts/package-extension.mjs
+      - name: Simulação do envio (sem credenciais, sem rede)
+        run: node scripts/publish-store.mjs dist/*.zip --dry-run
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extensao
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  publicar:
+    if: ${{ inputs.enviar }}
+    needs: empacotar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Aprovação humana: crie este ambiente em Settings > Environments, com revisores obrigatórios.
+    environment: chrome-web-store
+    permissions:
+      contents: write # só para criar a tag vX.Y.Z depois de um envio bem-sucedido
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: extensao
+          path: dist
+      - name: Enviar à loja e publicar em estágios
+        env:
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: node scripts/publish-store.mjs dist/*.zip
+      - name: Registrar o lançamento (tag)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./extension/manifest.json').version")
+          gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/v${version}" -f sha="${GITHUB_SHA}"
+          echo "tag v${version} criada"
