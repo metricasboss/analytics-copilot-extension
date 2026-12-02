@@ -55,7 +55,6 @@ Geradas com o popup real e a saída real dos coletores, sobre uma loja fictícia
   5. `loja-5-privacidade.jpg`: privacidade
 - Tile pequeno 440×280 (opcional): `store/assets/loja-promo-440x280.jpg`.
 - Ícone 128×128: `store/assets/icon-128.png`.
-- Os arquivos `screenshot-*.jpg` e `promo-440x280.jpg` são montagens da versão anterior e **não devem ser enviados**.
 
 ## Antes de enviar
 1. Conta de desenvolvedor com verificação em duas etapas e taxa de cadastro.
