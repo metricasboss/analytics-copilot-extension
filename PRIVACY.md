@@ -1,4 +1,4 @@
-# Política de privacidade — Analytics Copilot Bridge
+# Política de privacidade — Analytics Copilot
 
 Última atualização: 2 de dezembro de 2026.
 
@@ -36,7 +36,7 @@ números longos são mascarados nos dados estruturados.
 ## Ponte opcional
 
 Se você instalar a ponte, a extensão passa a responder, **no mesmo computador**, a
-pedidos do Analytics Copilot ou do Claude Code, pelo recurso de mensagens nativas
+pedidos do aplicativo Analytics Copilot ou do Claude Code, pelo recurso de mensagens nativas
 do Chrome. A extensão não envia dados pela internet. Esses programas, porém,
 podem enviar o conteúdo a provedores de IA conforme a sua configuração, e isso é
 regido pelas políticas deles.

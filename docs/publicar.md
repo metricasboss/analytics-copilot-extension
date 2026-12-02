@@ -33,7 +33,7 @@ obrigatórios. Em Secrets desse ambiente:
 | Segredo | De onde vem |
 |---|---|
 | `CWS_PUBLISHER_ID` | Painel do desenvolvedor > Conta > ID do publicador |
-| `CWS_EXTENSION_ID` | ID de 32 letras do item, depois do primeiro envio |
+| `CWS_EXTENSION_ID` | ID de 32 letras do item: `blcehnmagdeflelfpehkikdjbfljhbih` (primeiro envio feito pelo painel em 2026-12-02) |
 | `CWS_CLIENT_ID` e `CWS_CLIENT_SECRET` | Credencial OAuth (aplicativo da Web) no Google Cloud, com a API da Chrome Web Store ativada |
 | `CWS_REFRESH_TOKEN` | Token de atualização, gerado no OAuth 2.0 Playground com o escopo `https://www.googleapis.com/auth/chromewebstore` e as suas próprias credenciais |
 

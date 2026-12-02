@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Analytics Copilot Bridge",
+  "name": "Analytics Copilot",
   "version": "1.0.0",
   "description": "Lê só a aba que você compartilhar e exporta marca, design e jornada de compra para usar com IA. Conecta ao app (opcional).",
   "permissions": [

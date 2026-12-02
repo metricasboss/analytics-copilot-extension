@@ -1,8 +1,8 @@
-# Analytics Copilot Bridge
+# Analytics Copilot
 
 Extensão do Chrome que lê **só a aba que você compartilhar** e exporta marca,
 design e jornada de compra em um formato bom para colar em uma IA. Opcionalmente,
-conecta ao [Analytics Copilot](https://analyticscopilot.com.br/) ou ao Claude Code
+conecta ao [aplicativo Analytics Copilot](https://analyticscopilot.com.br/) ou ao Claude Code
 no seu computador.
 
 Feita para CRO e mensuração: menos tokens e uma leitura mais limpa do que colar
@@ -37,7 +37,7 @@ Política completa: [PRIVACY.md](PRIVACY.md).
 
 ## Ponte opcional
 
-Sem a ponte, copiar e baixar já funcionam. A ponte deixa o **Analytics Copilot**
+Sem a ponte, copiar e baixar já funcionam. A ponte deixa o **aplicativo Analytics Copilot**
 ou o **Claude Code** pedirem a leitura da aba compartilhada diretamente, pelo
 protocolo MCP. Ela é um recurso avançado e, hoje, **só macOS**.
 

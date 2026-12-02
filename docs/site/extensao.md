@@ -1,6 +1,6 @@
-# Analytics Copilot Bridge
+# Analytics Copilot
 
-> Rascunho de conteúdo para a página da extensão no site do Analytics Copilot.
+> Rascunho de conteúdo para a página da extensão no site do Analytics Copilot (a extensão e o aplicativo compartilham o nome).
 > O link da loja entra depois da publicação: `[link da Chrome Web Store]`.
 
 ## Leia a aba certa. Gaste menos tokens.
@@ -56,9 +56,9 @@ O que isso **não** é: custo em dinheiro, nem comparação com uma ferramenta e
 nem garantia de qualidade. É tamanho de texto. Os números, o método e o que ele não
 prova estão abertos, e dá para refazer a medição.
 
-## Ponte opcional: Analytics Copilot e Claude Code
+## Ponte opcional: o aplicativo Analytics Copilot e o Claude Code
 
-Se você usa o Analytics Copilot ou o Claude Code, a ponte deixa que eles peçam a
+Se você usa o aplicativo Analytics Copilot ou o Claude Code, a ponte deixa que eles peçam a
 leitura da aba compartilhada, no seu computador, pelo protocolo MCP. É um recurso
 avançado, hoje só para macOS. **Sem a ponte, copiar e baixar funcionam normalmente.**
 
@@ -85,7 +85,7 @@ A extensão é para o Chrome. A ponte opcional é só para macOS.
 Não. A extensão não envia nada pela internet. O que você faz com o texto depois de
 copiar, como colar em uma IA, segue a política do serviço que você usar.
 
-**Preciso do Analytics Copilot?**
+**Preciso do aplicativo Analytics Copilot?**
 Não. A extensão funciona sozinha.
 
 ## Contato

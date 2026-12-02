@@ -3,7 +3,7 @@
 Referência para preencher o painel do desenvolvedor. Nada aqui é enviado sozinho.
 
 ## Nome
-Analytics Copilot Bridge
+Analytics Copilot
 
 ## Descrição curta (até 132 caracteres)
 Lê só a aba que você compartilhar e exporta marca, design e jornada de compra para usar com IA. Conecta ao app (opcional).
@@ -11,7 +11,7 @@ Lê só a aba que você compartilhar e exporta marca, design e jornada de compra
 ## Descrição detalhada (pt-BR)
 Leia a página certa, gaste menos tokens.
 
-O Analytics Copilot Bridge lê **somente a aba que você compartilhar** e entrega, em um formato limpo, o que importa para CRO e mensuração:
+O Analytics Copilot lê **somente a aba que você compartilhar** e entrega, em um formato limpo, o que importa para CRO e mensuração:
 
 • Design: marca, cores, tipografia, botões, componentes, menus e textos, em Markdown.
 • Jornada de compra: etapas, eventos do dataLayer e envios ao GA4, com um plano de mensuração de e-commerce. Só nomes, campos e tipos, sem valores.
@@ -21,7 +21,7 @@ Como usar: abra um site, clique no ícone e em "Compartilhar aba". Depois, copie
 
 Privacidade: a extensão não faz chamadas de rede, não guarda nada no seu computador e não tem analytics. Ela só lê, não clica nem digita. Endereços saem sem parâmetros, e e-mails e CPFs são mascarados.
 
-Opcional: conecte ao Analytics Copilot ou ao Claude Code, no seu computador, para que eles peçam a leitura da aba compartilhada (recurso avançado, só macOS).
+Opcional: conecte ao aplicativo Analytics Copilot ou ao Claude Code, no seu computador, para que eles peçam a leitura da aba compartilhada (recurso avançado, só macOS).
 
 ## Finalidade única
 Ler a aba que o usuário compartilhar e exportar a identidade visual, a plataforma e a jornada de compra dela, para uso com ferramentas de análise e IA.
@@ -30,7 +30,7 @@ Ler a aba que o usuário compartilhar e exportar a identidade visual, a platafor
 - **activeTab**: acessar a aba que o usuário escolhe compartilhar, só depois do clique.
 - **scripting**: executar, nessa aba, as funções fixas do pacote que leem o conteúdo e os estilos.
 - **debugger**: ler a árvore de acessibilidade, os recursos já carregados (como o logo) e as chamadas de medição da aba compartilhada. Usado apenas na aba compartilhada e liberado ao parar de compartilhar.
-- **nativeMessaging**: comunicar com a ponte local opcional (Analytics Copilot ou Claude Code) no mesmo computador. A extensão não usa isso para enviar dados à internet.
+- **nativeMessaging**: comunicar com a ponte local opcional (o aplicativo Analytics Copilot ou o Claude Code) no mesmo computador. A extensão não usa isso para enviar dados à internet.
 
 ## Código remoto
 Não. Todo o código está no pacote. Não há `eval`, scripts remotos nem `importScripts`. Um teste automatizado vigia isso.
