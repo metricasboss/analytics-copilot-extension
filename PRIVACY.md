@@ -63,6 +63,6 @@ treinar modelos.
 
 ## Contato
 
-[e-mail de contato a definir antes de publicar]
+lucian@metricasboss.com.br
 
 Alterações nesta política serão publicadas neste arquivo.
